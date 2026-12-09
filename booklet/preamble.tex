@@ -1,0 +1,289 @@
+% ============================================================================
+% Preamble for Spoken Language Processing (SLP) Self-Study Booklet
+% Engine: XeLaTeX + xepersian (Academic Typography — Unified XB Zar + Times)
+% ============================================================================
+\usepackage[
+  a4paper,
+  top=2.3cm,
+  bottom=2.2cm,
+  left=2.1cm,
+  right=2.1cm,
+  headheight=18pt,
+  headsep=16pt,
+  footskip=24pt
+]{geometry}
+
+% Math & symbols (must load before xepersian)
+\usepackage{amsmath, amssymb, amsfonts, mathtools}
+\usepackage{bm}
+
+% Graphics, tables, colors, boxes
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[dvipsnames, svgnames, table]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, shapes.multipart, fit, backgrounds, calc, decorations.pathreplacing, matrix}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[most]{tcolorbox}
+
+% Color Palette
+\definecolor{NavyPrimary}{HTML}{1B365D}
+\definecolor{TealSecondary}{HTML}{2A6F97}
+\definecolor{SlateDark}{HTML}{2B3A4A}
+\definecolor{IceFill}{HTML}{F2F6FA}
+\definecolor{MintFill}{HTML}{F0F7F4}
+\definecolor{SageBorder}{HTML}{2D6A4F}
+\definecolor{CreamFill}{HTML}{FDF8F0}
+\definecolor{AmberBorder}{HTML}{B5651D}
+\definecolor{FormulaFill}{HTML}{F6F5FA}
+\definecolor{PurpleBorder}{HTML}{4A3F78}
+\definecolor{LightGray}{HTML}{D8DEE9}
+
+% Hyperref (must load BEFORE xepersian)
+\usepackage[
+  colorlinks=true,
+  linkcolor=NavyPrimary,
+  citecolor=TealSecondary,
+  urlcolor=TealSecondary,
+  bookmarks=true,
+  bookmarksopen=true,
+  pdfencoding=auto
+]{hyperref}
+\usepackage{bookmark}
+\pdfstringdefDisableCommands{%
+  \def\en#1{#1}%
+  \def\term#1#2{#1 (#2)}%
+  \def\rl#1{#1}%
+  \def\lr#1{#1}%
+}
+
+% XePersian (MUST BE LOADED LAST)
+\usepackage[mathdigits=default]{xepersian}
+
+% Academic Fonts — Unified XB Zar (native Regular & Bold) + Times New Roman
+\settextfont[Scale=1.02, ItalicFont={XB Zar}, ItalicFeatures={FakeSlant=0.16}]{XB Zar}
+\settextdigitfont[Scale=1.02]{XB Zar}
+\setlatintextfont[Scale=0.97]{Times New Roman}
+\defpersianfont\headfont[Scale=1.02, ItalicFont={XB Zar}, ItalicFeatures={FakeSlant=0.16}]{XB Zar}
+
+% Paragraph & line spacing (crisp academic textbook density)
+\linespread{1.24}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+
+% Graphics search paths (self-contained inside booklet/figures)
+\graphicspath{{./figures/}{./figures/board/}}
+
+% Caption styling
+\captionsetup{
+  font=small,
+  labelfont={bf, color=NavyPrimary},
+  justification=centering,
+  margin=10pt,
+  skip=6pt
+}
+
+% Academic Chapter Styling (wrapped in \AtBeginDocument so it runs after bidi/xepersian)
+\makeatletter
+\AtBeginDocument{%
+  \def\@makechapterhead#1{%
+    \vspace*{4\p@}%
+    {\parindent \z@ \raggedleft \normalfont
+      \ifnum \c@secnumdepth >\m@ne
+        \if@mainmatter
+          {\headfont\fontsize{17}{22}\selectfont\bfseries\textcolor{TealSecondary}{\@chapapp\space \thechapter}}%
+          \par\nobreak
+          \vskip 8\p@
+        \fi
+      \fi
+      \interlinepenalty\@M
+      {\headfont\fontsize{22}{31}\selectfont\bfseries\textcolor{NavyPrimary}{#1}\par\nobreak}%
+      \vskip 8\p@
+      {\color{TealSecondary}\hrule height 1.3pt}%
+      \vskip 18\p@
+    }}%
+  \def\@makeschapterhead#1{%
+    \vspace*{4\p@}%
+    {\parindent \z@ \raggedleft \normalfont
+      \interlinepenalty\@M
+      {\headfont\fontsize{20}{28}\selectfont\bfseries\textcolor{NavyPrimary}{#1}\par\nobreak}%
+      \vskip 8\p@
+      {\color{TealSecondary}\hrule height 1.3pt}%
+      \vskip 16\p@
+    }}%
+}
+\makeatother
+
+% Section / Subsection / Subsubsection Academic Typographic Scale
+\titleformat{\section}
+  {\normalfont\headfont\fontsize{13.5}{18}\selectfont\bfseries\color{NavyPrimary}\raggedleft}
+  {\thesection}{0.65em}{}
+  [\vspace{2pt}{\color{LightGray}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{14pt}{7pt}
+
+\titleformat{\subsection}
+  {\normalfont\headfont\fontsize{11.8}{16}\selectfont\bfseries\color{TealSecondary}\raggedleft}
+  {\thesubsection}{0.55em}{}
+\titlespacing*{\subsection}{0pt}{11pt}{4pt}
+
+\titleformat{\subsubsection}
+  {\normalfont\headfont\fontsize{10.8}{15}\selectfont\bfseries\color{SlateDark}\raggedleft}
+  {\thesubsubsection}{0.5em}{}
+\titlespacing*{\subsubsection}{0pt}{8pt}{3pt}
+
+% Headers & Footers (pure LaTeX page style — avoids bidi/fancyhdr v5 box-height bug)
+\makeatletter
+\def\ps@slpheadings{%
+  \def\@oddfoot{\hfil{\small\color{SlateDark}\thepage}\hfil}%
+  \let\@evenfoot\@oddfoot
+  \def\@oddhead{%
+    \vbox to \headheight{%
+      \vfil
+      \hbox to \textwidth{%
+        \footnotesize\headfont
+        {\color{SlateDark}\leftmark}\hfill{\color{TealSecondary}پردازش زبان گفتاری}%
+      }%
+      \vskip 3.5pt
+      {\color{LightGray}\hrule height 0.5pt}%
+    }%
+  }%
+  \let\@evenhead\@oddhead
+  \def\chaptermark##1{%
+    \markboth{\ifnum \c@secnumdepth >\m@ne
+      \if@mainmatter \@chapapp\space \thechapter.\space \fi\fi ##1}{}}%
+  \def\sectionmark##1{}%
+}
+\def\ps@plain{%
+  \let\@mkboth\@gobbletwo
+  \let\@oddhead\@empty
+  \let\@evenhead\@empty
+  \def\@oddfoot{\hfil{\small\color{SlateDark}\thepage}\hfil}%
+  \let\@evenfoot\@oddfoot
+}
+\makeatother
+\pagestyle{slpheadings}
+
+% Styled Boxes for Self-Study (refined academic proportions)
+\newtcolorbox{keybox}[1]{
+  breakable,
+  enhanced,
+  colback=IceFill,
+  colframe=NavyPrimary,
+  coltitle=white,
+  colbacktitle=NavyPrimary,
+  fonttitle=\headfont\bfseries\small,
+  title={#1},
+  attach boxed title to top right={xshift=-10pt, yshift*=-\tcboxedtitleheight/2},
+  boxed title style={arc=2.5pt, top=2.5pt, bottom=2.5pt, left=7pt, right=7pt},
+  top=11pt, bottom=8pt, left=10pt, right=10pt,
+  arc=3.5pt,
+  boxrule=0.7pt,
+  before skip=9pt, after skip=9pt
+}
+
+\newtcolorbox{examplebox}[1]{
+  breakable,
+  enhanced,
+  colback=MintFill,
+  colframe=SageBorder,
+  coltitle=white,
+  colbacktitle=SageBorder,
+  fonttitle=\headfont\bfseries\small,
+  title={#1},
+  attach boxed title to top right={xshift=-10pt, yshift*=-\tcboxedtitleheight/2},
+  boxed title style={arc=2.5pt, top=2.5pt, bottom=2.5pt, left=7pt, right=7pt},
+  top=11pt, bottom=8pt, left=10pt, right=10pt,
+  arc=3.5pt,
+  boxrule=0.7pt,
+  before skip=9pt, after skip=9pt
+}
+
+\newtcolorbox{notebox}[1]{
+  breakable,
+  enhanced,
+  colback=CreamFill,
+  colframe=AmberBorder,
+  coltitle=white,
+  colbacktitle=AmberBorder,
+  fonttitle=\headfont\bfseries\small,
+  title={#1},
+  attach boxed title to top right={xshift=-10pt, yshift*=-\tcboxedtitleheight/2},
+  boxed title style={arc=2.5pt, top=2.5pt, bottom=2.5pt, left=7pt, right=7pt},
+  top=11pt, bottom=8pt, left=10pt, right=10pt,
+  arc=3.5pt,
+  boxrule=0.7pt,
+  before skip=9pt, after skip=9pt
+}
+
+\newtcolorbox{formulabox}[1]{
+  breakable,
+  enhanced,
+  colback=FormulaFill,
+  colframe=PurpleBorder,
+  coltitle=white,
+  colbacktitle=PurpleBorder,
+  fonttitle=\headfont\bfseries\small,
+  title={#1},
+  attach boxed title to top right={xshift=-10pt, yshift*=-\tcboxedtitleheight/2},
+  boxed title style={arc=2.5pt, top=2.5pt, bottom=2.5pt, left=7pt, right=7pt},
+  top=11pt, bottom=8pt, left=10pt, right=10pt,
+  arc=3.5pt,
+  boxrule=0.7pt,
+  before skip=9pt, after skip=9pt
+}
+
+% Convenience macros
+\newcommand{\en}[1]{\lr{#1}}
+\newcommand{\term}[2]{#1 (\lr{#2})}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% Helper environment for TikZ diagrams so bidi/xepersian never mirrors coordinates
+\newenvironment{slptikz}{%
+  \begin{latin}%
+  \centering%
+}{%
+  \end{latin}%
+}
+
+% Standard TikZ styles for clean diagrams
+\tikzset{
+  slpbox/.style={
+    rectangle, rounded corners=4pt, draw=NavyPrimary, fill=IceFill,
+    thick, minimum width=2.2cm, minimum height=0.8cm, align=center,
+    font=\small, inner sep=5pt
+  },
+  slpboxaccent/.style={
+    rectangle, rounded corners=4pt, draw=TealSecondary, fill=TealSecondary!12,
+    thick, minimum width=2.2cm, minimum height=0.8cm, align=center,
+    font=\small\bfseries, inner sep=5pt
+  },
+  slpboxgreen/.style={
+    rectangle, rounded corners=4pt, draw=SageBorder, fill=MintFill,
+    thick, minimum width=2.1cm, minimum height=0.8cm, align=center,
+    font=\small, inner sep=5pt
+  },
+  slpboxamber/.style={
+    rectangle, rounded corners=4pt, draw=AmberBorder, fill=CreamFill,
+    thick, minimum width=2.1cm, minimum height=0.8cm, align=center,
+    font=\small, inner sep=5pt
+  },
+  slparrow/.style={-{Stealth[length=2.5mm, width=1.8mm]}, thick, draw=SlateDark},
+  slpdash/.style={-{Stealth[length=2.5mm, width=1.8mm]}, thick, dashed, draw=TealSecondary}
+}
+
+% Lists spacing
+\setlist[itemize]{topsep=4pt, itemsep=2.5pt, parsep=1.5pt}
+\setlist[enumerate]{topsep=4pt, itemsep=2.5pt, parsep=1.5pt}

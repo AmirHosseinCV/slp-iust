@@ -1,0 +1,96 @@
+\documentclass[11pt, oneside]{book}
+\input{preamble}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{0.3cm}
+{\color{TealSecondary}\rule{\textwidth}{2.2pt}}
+\vspace{0.7cm}
+
+{\headfont\bfseries\fontsize{26}{36}\selectfont\color{NavyPrimary} جزوه درس\\[0.25cm] پردازش زبان گفتاری}
+
+\vspace{0.35cm}
+{\large\color{TealSecondary}\lr{Spoken Language Processing (SLP) — Course Booklet}}
+
+\vspace{0.5cm}
+{\color{TealSecondary}\rule{0.55\textwidth}{1pt}}
+\vspace{0.6cm}
+
+\begin{tcolorbox}[
+  width=0.92\textwidth,
+  colback=IceFill,
+  colframe=NavyPrimary,
+  arc=6pt,
+  boxrule=0.8pt,
+  top=10pt, bottom=10pt, left=14pt, right=14pt
+]
+\centering
+\normalsize
+\textbf{مدرس درس: دکتر زینب آقاهادی}\\[3pt]
+\small\color{SlateDark}
+دانشکده مهندسی کامپیوتر، دانشگاه علم و صنعت ایران \quad | \quad \href{mailto:aghahadi@iust.ac.ir}{\lr{aghahadi@iust.ac.ir}}\\[7pt]
+تنظیم‌شده بر اساس جلسات درس پردازش زبان گفتاری و محتوای تخته کلاس\\[4pt]
+مرجع اصلی درس: \lr{Stanford CS224S — Spoken Language Processing}
+\end{tcolorbox}
+
+\vspace{0.55cm}
+
+\begin{tcolorbox}[
+  width=0.92\textwidth,
+  colback=white,
+  colframe=LightGray,
+  arc=5pt,
+  boxrule=0.7pt,
+  top=8pt, bottom=8pt, left=12pt, right=12pt
+]
+\footnotesize\color{SlateDark}
+\textbf{\headfont نقشه هشت فصل جزوه:}\\[4pt]
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{r R}
+\textbf{فصل ۱:} & مقدمه‌ای بر پردازش زبان گفتاری، وظایف و محصولات کاربردی \\
+\textbf{فصل ۲:} & زنجیره گفتار، آواشناسی تولیدی و آواشناسی آکوستیکی \\
+\textbf{فصل ۳:} & ویژگی‌های ادراکی صوت (\en{Mel} و \en{MFCC})، نواخت (\en{Prosody}) و شکل‌موج \\
+\textbf{فصل ۴:} & مبانی یادگیری عمیق: شبکه‌های عصبی، بازنمایی، توجه و رمزگذاری موقعیت \\
+\textbf{فصل ۵:} & تبدیل متن به گفتار (\en{TTS}) — بخش پیشین (\en{Front-End})، یادگیری دوگانه و \en{CRF} \\
+\textbf{فصل ۶:} & تبدیل متن به گفتار (\en{TTS}) — بخش پسین (\en{Back-End}): مدل آکوستیک، کانولوشن، ووکودر و \en{GAN} \\
+\textbf{فصل ۷:} & معماری‌های جامع سنتز گفتار: \en{Tacotron}، \en{FastSpeech} و \en{TTS} مبتنی بر کدک صوتی \\
+\textbf{فصل ۸:} & بازشناسی گفتار (\en{ASR}) و یادگیری خودنظارتی (\en{Conformer}، \en{Whisper}، \en{Wav2Vec 2.0}، \en{HuBERT})
+\end{tabularx}
+\end{tcolorbox}
+
+\vfill
+{\color{SlateDark}\small دانشگاه علم و صنعت ایران \quad | \quad سال تحصیلی ۱۴۰۴–۱۴۰۵}
+\vspace{0.4cm}
+{\color{NavyPrimary}\rule{\textwidth}{2.2pt}}
+\end{titlepage}
+
+\frontmatter
+
+\chapter*{راهنمای استفاده از جزوه}
+\addcontentsline{toc}{chapter}{راهنمای استفاده از جزوه}
+این جزوه به‌صورت ساختاریافته برای \textbf{مطالعه مستقل (خودآموز)} مباحث درس \term{پردازش زبان گفتاری}{Spoken Language Processing} بر اساس محتوای جلسات کلاس و تخته درس تدوین شده است. تمامی نمودارها، معادلات و مثال‌های عددی به‌صورت دقیق و بازبینی‌شده ارائه شده‌اند و برای سهولت یادگیری، چهار نوع کادر آموزشی در سراسر جزوه به کار رفته است:
+\begin{itemize}
+  \item \textbf{کادرهای آبی (تعریف کلیدی):} بیانگر تعاریف بنیادین، مفاهیم محوری و ساختارهای اصلی هر مبحث.
+  \item \textbf{کادرهای سبز (مثال عددی / کلاسی):} شامل مثال‌های حل‌شده گام‌به‌گام، ردیابی ماتریس‌ها و نمونه‌های ملموس فارسی و انگلیسی.
+  \item \textbf{کادرهای کهربایی (نکته مهم):} شامل شهودهای عمیق، ظرایف ریاضی و مهندسی، رفع ابهام‌های رایج و مقایسه رویکردها.
+  \item \textbf{کادرهای بنفش (فرمول‌ها):} خلاصه روابط ریاضی کلیدی برای مرور سریع.
+\end{itemize}
+
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+
+\mainmatter
+\input{chapters/ch1}
+\input{chapters/ch2}
+\input{chapters/ch3}
+\input{chapters/ch4}
+\input{chapters/ch5}
+\input{chapters/ch6}
+\input{chapters/ch7}
+\input{chapters/ch8}
+
+\end{document}

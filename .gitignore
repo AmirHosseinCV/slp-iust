@@ -1,0 +1,43 @@
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+.vscode/
+.idea/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# LaTeX build intermediates (keep root SLP_Booklet.pdf)
+booklet/main.pdf
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.xdv
+booklet/_check_*
+
+# Raw classroom board, transcripts, and intermediate extraction workspace
+/board/
+/transcripts/
+/work_board/
+/booklet/STYLE_GUIDE.md
+*.excalidraw
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.m4a
+*.mp3
+*.wav
+*.aac
+*.ogg
+*.flac

@@ -1,0 +1,978 @@
+\chapter{مبانی یادگیری عمیق: شبکه‌های عصبی، بازنمایی، توجه و رمزگذاری موقعیت}
+\label{ch:ch4}
+\chaptermark{مبانی یادگیری عمیق، بازنمایی و توجه}
+
+در سامانه‌های نوین پردازش زبان گفتاری، از جمله بخش \term{پیشانی}{Front-End} سامانه‌های \term{تبدیل متن به گفتار}{Text-to-Speech} (\en{TTS}) که وظیفه نرمال‌سازی متن، رفع ابهام از هم‌نویسه‌ها و \term{تبدیل نویسه به واج}{Grapheme-to-Phoneme} (\en{G2P}) را بر عهده دارد، و همچنین بخش \term{پسینی}{Back-End} که به تولید طیف‌نگاشت و موج گفتار می‌پردازد، شبکه‌های عصبی عمیق نقش هسته اصلی مدل‌سازی را ایفا می‌کنند. هدف این فصل، ارائه مبانی ریاضی و شهودی اجزای بنیادین یادگیری عمیق است که در فصل‌های بعدی برای ساخت مدل‌های کامل گفتاری به کار گرفته می‌شوند. در گام نخست، ساختار شبکه‌های عصبی پیش‌خور، توابع فعال‌ساز، توابع خطا، پس‌انتشار خطا، کاهش گرادیان و مسائل تعمیم و تنظیم‌سازی را مرور می‌کنیم. سپس به مسئله بازنمایی ورودی‌های گسسته و گذار از بردارهای یک‌داغ به \term{نهفته‌نگاشت‌های ایستا}{Static Embeddings} و \term{نهفته‌نگاشت‌های پویا و بافت‌محور}{Dynamic Contextual Embeddings} همراه با روش‌های ارزیابی و تفسیرپذیری آن‌ها می‌پردازیم. در ادامه، ضرورت و سازوکار \term{رمزگذاری موقعیت}{Positional Encoding} را در مدل‌های موازی بررسی کرده و در پایان، معماری \term{دنباله-به-دنباله}{Sequence-to-Sequence} (\en{Seq2Seq})، سازوکار \term{توجه}{Attention} و نقاب علّی را همراه با یک مثال عددی کامل گام‌به‌گام تشریح می‌کنیم.
+
+% ============================================================================
+\section{مبانی شبکه‌های عصبی مصنوعی}
+\label{sec:ch4_nn_basics}
+
+\subsection{ساختار نورون، لایه خطی و پرسپترون چندلایه}
+\label{subsec:ch4_neuron_mlp}
+
+واحد محاسباتی پایه در شبکه‌های عصبی، یک \term{نورون مصنوعی}{Artificial Neuron} است. هر نورون مجموعه‌ای از ورودی‌های عددی $a_1, a_2, \dots, a_N$ را دریافت می‌کند، آن‌ها را در وزن‌های متناظر $w_1, w_2, \dots, w_N$ ضرب کرده و با یک مقدار ثابت قابل یادگیری به نام \term{بایاس}{Bias} ($b$) جمع می‌بندد. حاصل این ترکیب خطی ($z$) سپس از یک \term{تابع فعال‌ساز}{Activation Function} غیرخطی مانند $g(\cdot)$ عبور داده می‌شود تا خروجی نهایی نورون تولید گردد (شکل~\ref{fig:ch4_neuron}):
+\begin{equation}
+  z = b + \sum_{i=1}^{N} w_i a_i, \qquad a_{\text{out}} = g(z).
+  \label{eq:ch4_single_neuron}
+\end{equation}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.52\textwidth, height=0.34\textheight, keepaspectratio]{072680f6635fa5882f913db802efaaf5455d07a1.png}
+  \caption{ساختار ریاضی یک نورون مصنوعی شامل ورودی‌ها، وزن‌ها، بایاس، جمع خطی و تابع فعال‌ساز (\en{Single Neuron}).}
+  \label{fig:ch4_neuron}
+\end{figure}
+
+با کنار هم قرار دادن چند نورون در یک لایه و چیدن لایه‌های متوالی شامل \term{لایه ورودی}{Input Layer}، یک یا چند \term{لایه پنهان}{Hidden Layer} و \term{لایه خروجی}{Output Layer}، معماری \term{پرسپترون چندلایه}{Multi-Layer Perceptron} (\en{MLP}) شکل می‌گیرد (شکل~\ref{fig:ch4_mlp}). در قالب ماتریسی، تبدیل هر لایه به‌صورت زیر بیان می‌شود:
+\begin{equation}
+  \mathbf{y} = f(\mathbf{W} \cdot \mathbf{x} + \mathbf{b}),
+  \label{eq:ch4_layer_matrix}
+\end{equation}
+که در آن $\mathbf{x}$ بردار ورودی لایه، $\mathbf{W}$ ماتریس وزن‌ها، $\mathbf{b}$ بردار بایاس و $f(\cdot)$ تابع فعال‌ساز است که به‌صورت عنصر به عنصر (\en{Element-wise}) روی تک‌تک درایه‌های خروجی اعمال می‌شود.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.68\textwidth, height=0.30\textheight, keepaspectratio]{f871ee0d26cf6aad5d545923dbba6e89bae1c7a3.png}
+  \caption{ساختار یک شبکه عصبی پیش‌خور (\en{Feedforward Neural Network}) متشکل از لایه ورودی، لایه پنهان و لایه خروجی.}
+  \label{fig:ch4_mlp}
+\end{figure}
+
+یکی از ویژگی‌های کلیدی شبکه‌های عمیق آن است که \textbf{هرچه شبکه عمیق‌تر شود (تعداد لایه‌های پنهان افزایش یابد)، ویژگی‌های استخراج‌شده انتزاعی‌تر می‌شوند}. برای نمونه در وظایف پردازش زبان:
+\begin{itemize}
+  \item \textbf{\term{برچسب‌گذاری نقش کلمات}{POS Tagging}:} بیشتر به ساختارهای سطحی و نحوی وابسته است و معمولاً در لایه‌های کم‌عمق‌تر به‌خوبی قابل یادگیری است.
+  \item \textbf{\term{بازشناسی موجودیت‌های نام‌دار}{Named Entity Recognition} (\en{NER}):} نیازمند ترکیبی از اطلاعات نحوی و معنایی است و معمولاً در لایه‌های میانی بازنمایی می‌شود.
+  \item \textbf{\term{استدلال عرفی}{Commonsense Reasoning}:} به درک عمیق معنایی و دانش پیرامونی نیاز دارد و مستلزم لایه‌های عمیق‌تر شبکه است.
+\end{itemize}
+
+\begin{keybox}{نقش بایاس (\en{Bias}) و شهود آن}
+اگر مقدار بایاس را برابر صفر در نظر بگیریم ($\mathbf{b} = \mathbf{0}$)، مدل ناچار است از مبدأ مختصات عبور کند؛ یعنی یک مدل کلی بدون هیچ پیش‌فرض پایه‌ای را فرض کرده‌ایم. در حالی که در مسائل دنیای واقعی تقریباً همیشه پیش‌فرض‌ها و مقادیر پایه‌ای وجود دارند که لازم است مدل آن‌ها را به‌صورت پارامتر قابل آموزش یاد بگیرد تا دقیق‌تر تنظیم شود. برای شهود، مدل تخمین کرایه تاکسی را در نظر بگیرید: حتی اگر مسافت پیموده‌شده صفر باشد یا سفر لغو شود، یک هزینه پایه (ورودی) وجود دارد که دقیقاً نقش بایاس را ایفا می‌کند.
+\end{keybox}
+
+\subsubsection{ضرورت تابع فعال‌ساز غیرخطی}
+مرز تصمیم‌گیری میان مفاهیم در دنیای واقعی تقریباً هیچ‌گاه یک خط راست یا ابرصفحه ساده نیست، بلکه منحنی، دایره‌ای، پیچ‌درپیچ و چندبعدی است. اگر چند لایه خطی بدون تابع فعال‌ساز غیرخطی پشت سر هم قرار گیرند، ترکیب ریاضی آن‌ها همچنان یک تبدیل خطی واحد خواهد بود ($\mathbf{W}_2(\mathbf{W}_1 \mathbf{x} + \mathbf{b}_1) + \mathbf{b}_2 = \mathbf{W}'\mathbf{x} + \mathbf{b}'$) و افزایش عمق شبکه هیچ قدرت بیانگری جدیدی ایجاد نمی‌کند. اعمال یک تابع فعال‌ساز غیرخطی به‌صورت عنصر به عنصر روی خروجی تک‌تک نورون‌ها باعث می‌شود رفتار کل شبکه نسبت به ورودی، از یک خط یکنواخت به خطوط شکسته و مرزهای غیرخطی پیچیده تبدیل شود (شکل~\ref{fig:ch4_linear_nonlinear}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.64\textwidth, height=0.28\textheight, keepaspectratio]{80b4288fabbd54f1f03955c920c68327ff12cc7b.png}
+  \caption{مقایسه مرز تصمیم‌گیری خطی (\en{Linear Boundary}) بدون فعال‌ساز غیرخطی و مرز غیرخطی (\en{Non-Linear Boundary}) حاصل از به‌کارگیری توابع فعال‌ساز.}
+  \label{fig:ch4_linear_nonlinear}
+\end{figure}
+
+سه تابع فعال‌ساز پرکاربرد در شبکه‌های عصبی (شکل~\ref{fig:ch4_activations}) عبارت‌اند از:
+\begin{itemize}
+  \item \textbf{\term{سیگموئید}{Sigmoid}:} ورودی حقیقی را به بازه $(0, 1)$ می‌نگارد:
+  \begin{equation}
+    \sigma(x) = \frac{1}{1 + e^{-x}}, \qquad \frac{d\sigma(x)}{dx} = \frac{e^{-x}}{(1 + e^{-x})^2} = \sigma(x)\bigl(1 - \sigma(x)\bigr).
+    \label{eq:ch4_sigmoid}
+  \end{equation}
+  خاصیت بسیار سودمند مشتق سیگموئید ($y' = y(1-y)$) محاسبه گرادیان در پس‌انتشار را ساده می‌کند.
+  \item \textbf{\term{تانژانت هذلولوی}{Hyperbolic Tangent} (\en{tanh}):} خروجی را در بازه متقارن $(-1, 1)$ قرار می‌دهد:
+  \begin{equation}
+    \tanh(x) = \frac{e^{x} - e^{-x}}{e^{x} + e^{-x}}.
+    \label{eq:ch4_tanh}
+  \end{equation}
+  \item \textbf{\term{واحد خطی یک‌سوشده}{Rectified Linear Unit} (\en{ReLU}):} مقادیر منفی را صفر می‌کند و مقادیر مثبت را بدون تغییر عبور می‌دهد:
+  \begin{equation}
+    \mathrm{ReLU}(x) = \max(0, x).
+    \label{eq:ch4_relu}
+  \end{equation}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \begin{slptikz}
+  \resizebox{0.94\textwidth}{!}{%
+  \begin{tikzpicture}
+    % Sigmoid
+    \begin{axis}[
+      name=ax1,
+      width=5.4cm, height=4.1cm,
+      title={\textbf{Sigmoid: } $\sigma(x)=\frac{1}{1+e^{-x}}$},
+      axis lines=middle,
+      xmin=-6, xmax=6, ymin=-0.2, ymax=1.25,
+      xtick={-5,0,5}, ytick={0,0.5,1},
+      grid=both, grid style={LightGray},
+      tick label style={font=\scriptsize},
+      title style={font=\small, color=NavyPrimary}
+    ]
+      \addplot[domain=-6:6, samples=100, very thick, TealSecondary] {1/(1+exp(-x))};
+    \end{axis}
+    % tanh
+    \begin{axis}[
+      name=ax2, at={(ax1.east)}, anchor=west, xshift=1.0cm,
+      width=5.4cm, height=4.1cm,
+      title={\textbf{tanh: } $\tanh(x)$},
+      axis lines=middle,
+      xmin=-5, xmax=5, ymin=-1.25, ymax=1.25,
+      xtick={-4,0,4}, ytick={-1,0,1},
+      grid=both, grid style={LightGray},
+      tick label style={font=\scriptsize},
+      title style={font=\small, color=NavyPrimary}
+    ]
+      \addplot[domain=-5:5, samples=100, very thick, SageBorder] {tanh(x)};
+    \end{axis}
+    % ReLU
+    \begin{axis}[
+      name=ax3, at={(ax2.east)}, anchor=west, xshift=1.0cm,
+      width=5.4cm, height=4.1cm,
+      title={\textbf{ReLU: } $\max(0, x)$},
+      axis lines=middle,
+      xmin=-5, xmax=5, ymin=-1.0, ymax=5.5,
+      xtick={-4,0,4}, ytick={0,2,4},
+      grid=both, grid style={LightGray},
+      tick label style={font=\scriptsize},
+      title style={font=\small, color=NavyPrimary}
+    ]
+      \addplot[domain=-5:0, samples=20, very thick, AmberBorder] {0};
+      \addplot[domain=0:5, samples=20, very thick, AmberBorder] {x};
+    \end{axis}
+  \end{tikzpicture}%
+  }
+  \end{slptikz}
+  \caption{نمودار سه تابع فعال‌ساز متداول در شبکه‌های عصبی: \en{Sigmoid}، \en{tanh} و \en{ReLU}.}
+  \label{fig:ch4_activations}
+\end{figure}
+
+\begin{examplebox}{اعمال عنصر به عنصر (\en{Element-wise}) تابع \en{ReLU}}
+اگر ماتریس خروجی پیش از فعال‌ساز یک لایه برابر $Z$ باشد، اعمال تابع \en{ReLU} روی تک‌تک درایه‌ها مقادیر منفی را صفر کرده و مقادیر نامنفی را حفظ می‌کند:
+\begin{align*}
+  Z &= \begin{bmatrix} 2.5 & -1.2 & 0.0 \\ -0.8 & 3.1 & -4.5 \end{bmatrix}, \\
+  A &= \mathrm{ReLU}(Z) =
+  \begin{bmatrix}
+    \max(0, 2.5) & \max(0, -1.2) & \max(0, 0.0) \\
+    \max(0, -0.8) & \max(0, 3.1) & \max(0, -4.5)
+  \end{bmatrix}
+  = \begin{bmatrix} 2.5 & 0.0 & 0.0 \\ 0.0 & 3.1 & 0.0 \end{bmatrix}.
+\end{align*}
+\end{examplebox}
+
+% ----------------------------------------------------------------------------
+\subsection{لایه خروجی، توابع خطا و استراتژی‌های استنتاج}
+\label{subsec:ch4_output_loss}
+
+پس از عبور ورودی از لایه‌های پنهان، نوع لایه خروجی و تابع خطای متناظر با آن دقیقاً به ماهیت مسئله بستگی دارد. به طور کلی سه دسته اصلی از مسائل پیش‌بینی در یادگیری نظارت‌شده و خودنظارتی مطرح است (شکل~\ref{fig:ch4_output_layer}):
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth, height=0.30\textheight, keepaspectratio]{0bace2ea0c5de613744e3bfc1029b97d211c8a3b.png}
+  \caption{انتخاب لایه خروجی متناسب با نوع مسئله: رگرسیون، دسته‌بندی دودویی و دسته‌بندی چندکلاسه.}
+  \label{fig:ch4_output_layer}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{\term{رگرسیون}{Regression}:} هدف پیش‌بینی یک مقدار عددی پیوسته (اعشاری) است؛ مانند پیش‌بینی امتیاز یک فیلم از روی نظرات یا پیش‌بینی مقدار \term{فرکانس پایه}{Fundamental Frequency} ($F_0$) گفتار در یک لحظه زمانی. در این حالت، بردار بازنمایی لایه ماقبل آخر (مثلاً با بُعد $1 \times 768$) از طریق یک لایه خطی با ابعاد $768 \times 1$ (یا در صورت نیاز به نگاشت غیرخطی پیچیده‌تر، یک بلوک \en{MLP} متشکل از لایه خطی، فعال‌ساز و لایه خطی) به یک خروجی خطی منفرد ($1 \times 1$) نگاشت می‌شود.
+  \item \textbf{\term{دسته‌بندی دودویی}{Binary Classification}:} هدف تشخیص تعلق ورودی به یکی از دو کلاس است؛ مانند تشخیص هرزنامه بودن یک پیام یا تشخیص واک‌دار در برابر بی‌واک (\en{Voiced / Unvoiced}) و \term{تشخیص فعالیت گفتار}{Voice Activity Detection} (\en{VAD}). در اینجا خروجی خطی (مثلاً از بردار ویژگی $1 \times 128$ به یک عدد خام یا \term{لاجیت}{Logit} با لایه $128 \to 1$) از تابع سیگموئید عبور داده می‌شود تا عددی در بازه $(0, 1)$ به‌عنوان احتمال مستقل کلاس مثبت تولید شود و سپس با اعمال یک \term{آستانه}{Threshold} تصمیم‌گیری صورت می‌گیرد:
+  \[
+    \underbrace{\mathbf{x}}_{1 \times 128} \;\longrightarrow\; \underbrace{\mathrm{Linear}}_{128 \to 1} \;\longrightarrow\; \underbrace{\mathrm{Sigmoid}}_{p \in (0, 1)}.
+  \]
+  \item \textbf{\term{دسته‌بندی چندکلاسه}{Multiclass Classification}:} هدف انتخاب یک کلاس از میان $C$ کلاس رقیب است؛ مانند تشخیص موضوع خبر، تشخیص احساس گفتار یا پیش‌بینی واژه بعدی از میان کل واژگان به اندازه $|V|$ (برای نمونه تبدیل $1 \times 768$ به $1 \times |V|$ از طریق لایه خطی $768 \times |V|$). در این حالت بردار لاجیت‌ها $(z_1, \dots, z_C)$ به تابع \term{سافت‌مکس}{Softmax} داده می‌شود تا احتمال تمام کلاس‌ها نرمال شده و مجموع آن‌ها برابر $1$ گردد:
+  \begin{equation}
+    p_k = \mathrm{Softmax}(z_k) = \frac{e^{z_k}}{\sum_{j=1}^{C} e^{z_j}}, \qquad \sum_{k=1}^{C} p_k = 1.
+    \label{eq:ch4_softmax}
+  \end{equation}
+\end{enumerate}
+
+برای اندازه‌گیری میزان اختلاف میان خروجی پیش‌بینی‌شده مدل و \term{حقیقت زمینه‌ای}{Ground Truth} ($y$)، از \term{تابع خطا}{Loss Function} متناسب با نوع مسئله استفاده می‌شود که در جدول~\ref{tab:ch4_losses} خلاصه شده است.
+
+\begin{table}[htbp]
+  \centering
+  \caption{توابع خطای استاندارد برای سه نوع اصلی مسئله در شبکه‌های عصبی (در فرمول‌های آنتروپی متقاطع، $\ln$ لگاریتم طبیعی است).}
+  \label{tab:ch4_losses}
+  \renewcommand{\arraystretch}{1.45}
+  \begin{tabularx}{\textwidth}{>{\raggedleft\arraybackslash}p{3.4cm} >{\centering\arraybackslash}p{4.0cm} L}
+    \toprule
+    \textbf{نوع مسئله} & \textbf{تابع خطای اصلی} & \multicolumn{1}{c}{\textbf{فرمول ریاضی}} \\
+    \midrule
+    رگرسیون (\en{Regression}) & \en{MSE} (میانگین مربعات خطا) & $L = \dfrac{1}{N}\displaystyle\sum_{i=1}^{N} (y_i - \hat{y}_i)^2$ \\
+    \addlinespace
+    دسته‌بندی دودویی (\en{Binary}) & \en{Binary Cross-Entropy} & $L = -\bigl[y \ln(p) + (1 - y)\ln(1 - p)\bigr]$ \\
+    \addlinespace
+    دسته‌بندی چندکلاسه (\en{Multiclass}) & \en{Categorical Cross-Entropy} & $L = -\displaystyle\sum_{k=1}^{C} y_k \ln(p_k)$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{examplebox}{محاسبه خطای آنتروپی متقاطع در فاز آموزش پیش‌بینی واژه بعدی}
+فرض کنید در مسئله پیش‌بینی واژه بعدی، مدل پس از اعمال \en{Softmax} توزیع احتمال زیر را روی سه کاندیدای اصلی واژگان تولید کرده است (سایر واژگان احتمال نزدیک به صفر دارند):
+\begin{center}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{0.72\textwidth}{R C C}
+    \toprule
+    \textbf{واژه} & \textbf{احتمال پیش‌بینی مدل ($p_k$)} & \textbf{جواب واقعی ($y_k$)} \\
+    \midrule
+    خواهم & $0.2$ & $1$ \\
+    خوردم & $0.7$ & $0$ \\
+    بینم & $0.1$ & $0$ \\
+    \bottomrule
+  \end{tabularx}
+\end{center}
+از آنجا که در بردار حقیقت زمینه‌ای تنها برای واژه درست («خواهم») مقدار $y_k = 1$ و برای بقیه $0$ است، مقدار تابع خطای آنتروپی متقاطع تنها بر اساس احتمالی محاسبه می‌شود که مدل به کلاس واقعی اختصاص داده است:
+\[
+  L_{\text{before}} = -\ln(0.2) \approx 1.61.
+\]
+پس از اجرای پس‌انتشار خطا و به‌روزرسانی وزن‌ها، اگر احتمال تخصیص‌یافته مدل به واژه «خواهم» به $0.9$ افزایش یابد، مقدار خطا به‌طور چشمگیری کاهش می‌یابد:
+\[
+  L_{\text{after}} = -\ln(0.9) \approx 0.105.
+\]
+\end{examplebox}
+
+\subsubsection{تفاوت فاز آموزش و فاز استنتاج: راهبردهای رمزگشایی و مقیاس‌دهی دما}
+در \textbf{فاز آموزش (\en{Training})}، حقیقت زمینه‌ای در اختیار ماست و بررسی می‌کنیم مدل چه عددی (احتمال سیگموئید/سافت‌مکس یا مقدار رگرسیون) به جواب واقعی نسبت داده است تا خطا محاسبه و وزن‌ها اصلاح شوند. اما در \textbf{فاز استنتاج (\en{Inference})}، حقیقت زمینه‌ای وجود ندارد و باید از روی توزیع احتمال خروجی مدل، پاسخ نهایی را انتخاب کنیم. سه راهبرد رایج در استنتاج مسائل چندکلاسه عبارت‌اند از:
+\begin{itemize}
+  \item \textbf{\en{Softmax + Greedy} (انتخاب حریصانه):} انتخاب قطعی کلاسی که بیشترین احتمال را دارد ($\hat{k} = \arg\max_k p_k$). این روش کاملاً قطعی است و برای وظایفی که تنها یک پاسخ دقیق دارند (مانند انتخاب تلفظ درست یک هم‌نویسه) گزینه ایده‌آل است.
+  \item \textbf{\en{Softmax + Top-k / Top-p Sampling} (نمونه‌برداری تصادفی):} در وظایف تولیدی که خلاقیت و تنوع اهمیت دارد، به جای انتخاب قطعی بیشینه، از توزیع احتمال نمونه‌برداری تصادفی انجام می‌شود. در \en{Top-k}، تنها $k$ گزینه با بالاترین احتمال نگه داشته شده و از میان آن‌ها به‌صورت تصادفی انتخاب می‌شود؛ و در \en{Top-p} (\term{نمونه‌برداری هسته‌ای}{Nucleus Sampling})، کوچک‌ترین مجموعه‌ای از محتمل‌ترین گزینه‌ها که مجموع احتمالشان به آستانه $p$ (مثلاً $0.5$ یا $0.9$) برسد برگزیده شده و نمونه‌برداری از میان آن‌ها انجام می‌گیرد.
+  \item \textbf{\en{Temperature + Softmax} (مقیاس‌دهی با دما):} پیش از اعمال \en{Softmax}، تمام لاجیت‌ها بر یک پارامتر مثبت به نام \term{دما}{Temperature} ($T \in (0, \infty)$) تقسیم می‌شوند:
+  \begin{equation}
+    p_k(T) = \frac{\exp(z_k / T)}{\sum_{j=1}^{C} \exp(z_j / T)}.
+    \label{eq:ch4_temperature}
+  \end{equation}
+  تأثیر پارامتر $T$ بر شکل توزیع احتمال (بدون تغییر در ترتیب خود لاجیت‌ها) در شکل~\ref{fig:ch4_temperature} نمایش داده شده است:
+  \begin{itemize}
+    \item برای $T = 1$، توزیع استاندارد سافت‌مکس بدون تغییر باقی می‌ماند.
+    \item با نزدیک شدن $T \to 0^+$، تقسیم بر عدد بسیار کوچک باعث بزرگ‌نمایی اختلاف میان لاجیت‌ها می‌شود؛ در نتیجه توزیع بسیار تیز شده و تقریباً تمام جرم احتمال روی بیشترین گزینه متمرکز می‌شود (رفتار نزدیک به \en{Greedy}، تکرارپذیر و محافظه‌کارانه).
+    \item با افزایش $T > 1$، اختلاف میان لاجیت‌ها کوچک شده و توزیع به سمت یکنواخت شدن میل می‌کند؛ این کار تنوع و خلاقیت را افزایش می‌دهد، اما در مقادیر بیش از حد بزرگ، گزینه‌های کم‌احتمال نیز شانس بالایی می‌یابند و خطر \term{توهم}{Hallucination} در تولید مدل بالا می‌رود.
+  \end{itemize}
+\end{itemize}
+
+\begin{notebox}{تفاوت نمونه‌برداری \en{Top-k} با جستجوی پرتویی (\en{Beam Search})}
+نمونه‌برداری \en{Top-k} در هر گام از میان $k$ کاندیدای برتر به‌صورت \textbf{تصادفی} یک گزینه انتخاب می‌کند؛ اما روشی که در هر گام $k$ مسیر (شاخه) محتمل را به‌طور هم‌زمان حفظ کرده و حاصل‌ضرب احتمالات آن‌ها را تا پایان دنباله مقایسه می‌کند، \term{جستجوی پرتویی}{Beam Search} نام دارد که یک الگوریتم جستجوی قطعی است نه نمونه‌برداری تصادفی.
+\end{notebox}
+
+\begin{figure}[htbp]
+  \begin{slptikz}
+  \resizebox{0.94\textwidth}{!}{%
+  \begin{tikzpicture}
+    \begin{axis}[
+      name=t1, ybar, bar width=11pt,
+      width=5.4cm, height=4.2cm,
+      title={\textbf{$T = 0.3$}\\\rl{\footnotesize تیز / نزدیک به حریصانه}},
+      ymin=0, ymax=1.08,
+      symbolic x coords={A,B,C,D}, xtick=data,
+      ylabel={Probability},
+      nodes near coords, every node near coord/.append style={font=\tiny, /pgf/number format/fixed, /pgf/number format/precision=2},
+      grid=major, grid style={LightGray},
+      title style={font=\small, color=NavyPrimary, align=center},
+      tick label style={font=\scriptsize}
+    ]
+      \addplot[fill=NavyPrimary!75, draw=NavyPrimary] coordinates {(A,0.929) (B,0.065) (C,0.006) (D,0.000)};
+    \end{axis}
+
+    \begin{axis}[
+      name=t2, at={(t1.east)}, anchor=west, xshift=0.9cm,
+      ybar, bar width=11pt,
+      width=5.4cm, height=4.2cm,
+      title={\textbf{$T = 1.0$}\\\rl{\footnotesize سافت‌مکس استاندارد}},
+      ymin=0, ymax=1.08,
+      symbolic x coords={A,B,C,D}, xtick=data,
+      nodes near coords, every node near coord/.append style={font=\tiny, /pgf/number format/fixed, /pgf/number format/precision=2},
+      grid=major, grid style={LightGray},
+      title style={font=\small, color=NavyPrimary, align=center},
+      tick label style={font=\scriptsize}
+    ]
+      \addplot[fill=TealSecondary!75, draw=TealSecondary] coordinates {(A,0.564) (B,0.253) (C,0.126) (D,0.057)};
+    \end{axis}
+
+    \begin{axis}[
+      name=t3, at={(t2.east)}, anchor=west, xshift=0.9cm,
+      ybar, bar width=11pt,
+      width=5.4cm, height=4.2cm,
+      title={\textbf{$T = 3.0$}\\\rl{\footnotesize تخت / تصادفی‌تر}},
+      ymin=0, ymax=1.08,
+      symbolic x coords={A,B,C,D}, xtick=data,
+      nodes near coords, every node near coord/.append style={font=\tiny, /pgf/number format/fixed, /pgf/number format/precision=2},
+      grid=major, grid style={LightGray},
+      title style={font=\small, color=NavyPrimary, align=center},
+      tick label style={font=\scriptsize}
+    ]
+      \addplot[fill=AmberBorder!75, draw=AmberBorder] coordinates {(A,0.352) (B,0.270) (C,0.214) (D,0.164)};
+    \end{axis}
+  \end{tikzpicture}%
+  }
+  \end{slptikz}
+  \caption{تأثیر پارامتر دما ($T$) بر توزیع \en{Softmax} برای بردار لاجیت ثابت $\mathbf{z} = [2.0,\, 1.2,\, 0.5,\, -0.3]$.}
+  \label{fig:ch4_temperature}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{چشم‌انداز خطا، پس‌انتشار خطا و کاهش گرادیان}
+\label{subsec:ch4_backprop_gd}
+
+فرآیند کامل آموزش یک شبکه عصبی در یک چرخه پنج‌مرحله‌ای تکرار می‌شود:
+\begin{enumerate}
+  \item[\textbf{۰.}] \textbf{\term{مقداردهی تصادفی اولیه}{Random Initialization}:} اختصاص مقادیر تصادفی اولیه به ماتریس‌های وزن و بردارهای بایاس.
+  \item[\textbf{۱.}] \textbf{\term{انتشار پیش‌رو}{Feedforward}:} عبور داده‌های ورودی از لایه‌های شبکه تا تولید پیش‌بینی.
+  \item[\textbf{۲.}] \textbf{\term{تولید خروجی}{Output}:} اعمال لایه خروجی متناسب با مسئله (خطی، سیگموئید یا سافت‌مکس).
+  \item[\textbf{۳.}] \textbf{\term{محاسبه تابع خطا}{Loss Function}:} سنجش فاصله میان خروجی مدل و حقیقت زمینه‌ای.
+  \item[\textbf{۴.}] \textbf{\term{پس‌انتشار و بهینه‌سازی}{Backpropagation and Optimization}:} محاسبه سهم هر وزن در خطا و اصلاح وزن‌ها در جهت کاهش خطا.
+\end{enumerate}
+
+اگر مقدار تابع خطا را به عنوان تابعی از تمام وزن‌های شبکه رسم کنیم، سطحی چندبعدی به نام \term{چشم‌انداز خطا}{Loss Landscape} (یا منحنی خطا در حالت یک‌بعدی) به دست می‌آید که ابعاد افقی آن مقادیر وزن‌ها و بُعد عمودی آن میزان خطاست (شکل~\ref{fig:ch4_loss_landscape}). هدف آموزش، حرکت از نقطه شروع تصادفی به سمت «دره‌ها» (کمینه تابع خطا) است.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.62\textwidth, height=0.30\textheight, keepaspectratio]{c825eeeabe1184c86dec333ffc364cf9738c6753.png}
+  \caption{چشم‌انداز خطا (\en{Loss Landscape}): محورهای افقی نشان‌دهنده مقادیر وزن‌ها و محور عمودی نشان‌دهنده مقدار خطاست؛ بهینه‌سازی به دنبال حرکت به سمت دره‌های کمینه است.}
+  \label{fig:ch4_loss_landscape}
+\end{figure}
+
+برای یافتن سهم هر وزن در خطای کل، از الگوریتم \term{پس‌انتشار خطا}{Backpropagation} مبتنی بر \term{قانون زنجیره‌ای}{Chain Rule} در حساب دیفرانسیل استفاده می‌شود (شکل~\ref{fig:ch4_backprop}). سپس الگوریتم \term{کاهش گرادیان}{Gradient Descent} هر وزن را در \textbf{خلاف جهت شیب (مشتق)} به‌روزرسانی می‌کند:
+\begin{equation}
+  w_{\text{new}} = w_{\text{old}} - \eta \cdot \frac{\partial \mathrm{Loss}}{\partial w},
+  \label{eq:ch4_gd_update}
+\end{equation}
+که در آن $\eta > 0$ \term{نرخ یادگیری}{Learning Rate} (یا اندازه گام، \en{Step Size}) است. علت وجود علامت منفی آن است که اگر مشتق در نقطه‌ای مثبت باشد، افزایش وزن ما را به سمت قله (خطای بیشتر) می‌برد؛ بنابراین برای نزول به سمت دره باید در جهت عکس حرکت کنیم. تا زمانی که تخمین مدل با حقیقت زمینه‌ای برابر نشده است ($\frac{\partial \mathrm{Loss}}{\partial w} \neq 0$)، هنوز اطلاعاتی برای یادگیری وجود دارد و به‌روزرسانی ادامه می‌یابد.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.64\textwidth, height=0.28\textheight, keepaspectratio]{844a2d23aed387a610f7902e44985deb629aea4c.png}
+  \caption{محاسبه گرادیان وزن $w_5$ با استفاده از قانون زنجیره‌ای در پس‌انتشار خطا.}
+  \label{fig:ch4_backprop}
+\end{figure}
+
+\begin{examplebox}{محاسبه گام‌به‌گام گرادیان یک وزن با قانون زنجیره‌ای}
+نورون خروجی $o_1$ در شکل~\ref{fig:ch4_backprop} را در نظر بگیرید که از نورون پنهان $h_1$ با خروجی $h = \mathrm{out}_{h1}$ و وزن $w_5$ تغذیه می‌شود:
+\begin{align*}
+  \mathrm{net}_{o1} &= w_5 \cdot h + w_6 \cdot \mathrm{out}_{h2} + b_2, \\
+  \mathrm{out}_{o1} &= \sigma(\mathrm{net}_{o1}) = \frac{1}{1 + e^{-\mathrm{net}_{o1}}}, \\
+  E_{o1} &= \frac{1}{2}\bigl(y_{o1} - \mathrm{out}_{o1}\bigr)^2, \qquad E_{\text{total}} = E_{o1} + E_{o2},
+\end{align*}
+که در آن $y_{o1}$ همان حقیقت زمینه‌ای (\en{Ground Truth}) است. با اعمال قانون زنجیره‌ای برای محاسبه $\frac{\partial E_{\text{total}}}{\partial w_5}$ داریم:
+\[
+  \frac{\partial E_{\text{total}}}{\partial w_5}
+  = \frac{\partial E_{\text{total}}}{\partial \mathrm{out}_{o1}}
+  \cdot \frac{\partial \mathrm{out}_{o1}}{\partial \mathrm{net}_{o1}}
+  \cdot \frac{\partial \mathrm{net}_{o1}}{\partial w_5}.
+\]
+هر یک از سه مشتق جزئی به‌سادگی محاسبه می‌شود:
+\begin{align*}
+  \frac{\partial E_{\text{total}}}{\partial \mathrm{out}_{o1}}
+  &= \frac{\partial E_{o1}}{\partial \mathrm{out}_{o1}}
+  = -(y_{o1} - \mathrm{out}_{o1}) = \mathrm{out}_{o1} - y_{o1}, \\
+  \frac{\partial \mathrm{out}_{o1}}{\partial \mathrm{net}_{o1}}
+  &= \mathrm{out}_{o1}\bigl(1 - \mathrm{out}_{o1}\bigr), \\
+  \frac{\partial \mathrm{net}_{o1}}{\partial w_5}
+  &= h.
+\end{align*}
+با ضرب این سه عبارت، گرادیان دقیق نسبت به وزن $w_5$ به دست می‌آید:
+\[
+  \frac{\partial E_{\text{total}}}{\partial w_5}
+  = -\bigl(y_{o1} - \mathrm{out}_{o1}\bigr) \cdot \mathrm{out}_{o1}\bigl(1 - \mathrm{out}_{o1}\bigr) \cdot h.
+\]
+سپس وزن جدید با قاعده کاهش گرادیان $w_5^{\text{new}} = w_5^{\text{old}} - \eta \frac{\partial E_{\text{total}}}{\partial w_5}$ به دست می‌آید.
+\end{examplebox}
+
+انتخاب درست نرخ یادگیری ($\eta$) نقشی حیاتی در همگرایی دارد (شکل~\ref{fig:ch4_lr}):
+\begin{itemize}
+  \item \textbf{نرخ یادگیری خیلی کوچک:} گام‌ها بسیار ریز هستند و رسیدن به کمینه به تعداد بسیار زیادی تکرار نیاز دارد.
+  \item \textbf{نرخ یادگیری مناسب:} شبکه با سرعت معقول و به‌طور پایدار به سمت کمینه همگرا می‌شود.
+  \item \textbf{نرخ یادگیری خیلی بزرگ:} گام‌ها از دره کمینه عبور می‌کنند و باعث نوسان شدید یا واگرایی کامل فرآیند آموزش می‌شوند.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\textwidth, height=0.28\textheight, keepaspectratio]{50631cbec3e27d62956046370372b0ca7a4f1751.png}
+  \caption{تأثیر اندازه نرخ یادگیری (\en{Learning Rate}) بر روند همگرایی کاهش گرادیان: خیلی کوچک، مناسب و خیلی بزرگ.}
+  \label{fig:ch4_lr}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{تعمیم، اعتبارسنجی، موازنه بایاس--واریانس و تنظیم‌سازی}
+\label{subsec:ch4_generalization}
+
+هدف نهایی یادگیری عمیق صرفاً کاهش خطا روی داده‌های آموزشی نیست، بلکه کسب قدرت \term{تعمیم}{Generalization} روی داده‌های جدید و دیده‌نشده است. به همین منظور، مجموعه داده معمولاً به سه بخش مجزا تقسیم می‌شود (شکل~\ref{fig:ch4_data_split}):
+\begin{itemize}
+  \item \textbf{\term{داده آموزش}{Training Set}:} برای محاسبه گرادیان و به‌روزرسانی وزن‌های شبکه به کار می‌رود.
+  \item \textbf{\term{داده اعتبارسنجی}{Validation Set}:} در آموزش وزن‌ها استفاده نمی‌شود، بلکه در پایان هر دوره (\en{Epoch}) برای پایش قدرت تعمیم، تنظیم ابَرپارامترها و تعیین نقطه توقف آموزش به کار می‌رود.
+  \item \textbf{\term{داده آزمون}{Test Set}:} صرفاً برای ارزیابی نهایی و بی‌طرفانه مدل نگهداری می‌شود.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.68\textwidth, height=0.24\textheight, keepaspectratio]{c9800de53348358e96900fd56cf45cd1c162fd38.png}
+  \caption{تقسیم مجموعه داده به بخش‌های آموزش و آزمون (\en{A}) و تقسیم سه‌گانه به آموزش، اعتبارسنجی و آزمون (\en{B}).}
+  \label{fig:ch4_data_split}
+\end{figure}
+
+پرسش مهم در عمل آن است که تا کجا باید به آموزش و پیچیده‌تر کردن مدل ادامه داد؟ با مقایسه نمودار خطای آموزش و خطای اعتبارسنجی در طول دوره‌ها (شکل~\ref{fig:ch4_early_stopping}) و تحلیل \term{موازنه بایاس--واریانس}{Bias-Variance Tradeoff} (شکل~\ref{fig:ch4_bias_variance}) و رفتار برازش (شکل~\ref{fig:ch4_fitting})، دو پدیده نامطلوب شناسایی می‌شوند:
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.52\textwidth}
+    \centering
+    \includegraphics[width=\textwidth, height=0.28\textheight, keepaspectratio]{238f0de8a233fd1892d690ca1edb43bd57ffd2ea.png}
+    \caption{منحنی خطای آموزش و اعتبارسنجی و نقطه توقف زودهنگام.}
+    \label{fig:ch4_early_stopping}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.42\textwidth}
+    \centering
+    \includegraphics[width=\textwidth, height=0.28\textheight, keepaspectratio]{5f733cd2533b164ae642d637a5e16fbe2e674073.png}
+    \caption{تصویر شهودی بایاس و واریانس روی سیبل هدف.}
+    \label{fig:ch4_bias_variance}
+  \end{subfigure}
+  \caption{تحلیل کم‌برازش و بیش‌برازش از دیدگاه منحنی یادگیری و موازنه بایاس--واریانس.}
+  \label{fig:ch4_bias_var_combined}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth, height=0.22\textheight, keepaspectratio]{a41916b9d2aae34f5346776f333385e7de2767da.png}
+  \caption{مقایسه سه وضعیت برازش مدل: کم‌برازش (\en{Underfitting})، متعادل (\en{Balanced}) و بیش‌برازش (\en{Overfitting}).}
+  \label{fig:ch4_fitting}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{\term{کم‌برازش}{Underfitting} (\term{بایاس بالا}{High Bias}):} مدل حتی داده‌های آموزشی را نیز به‌خوبی یاد نگرفته است؛ پیش‌بینی‌ها به هم نزدیک اما از مقدار واقعی دور هستند. علت اصلی، ظرفیت ناکافی مدل (سادگی بیش از حد معماری) است.
+  \item \textbf{\term{بیش‌برازش}{Overfitting} (\term{واریانس بالا}{High Variance}):} مدل داده‌های آموزشی را به‌شدت حفظ کرده است اما به داده‌های جدید تعمیم نمی‌دهد؛ پیش‌بینی‌ها با تغییر جزئی داده‌ها به‌شدت پراکنده و ناپایدار می‌شوند. در این حالت، شبکه جزئیات تصادفی، نویز پس‌زمینه (مثلاً صدای فن محیط هنگام ضبط فرمان صوتی در یک دستیار صوتی) یا \term{آرتیفکت‌های برچسب‌گذاری}{Annotation Artifacts} را نیز به عنوان ویژگی یاد می‌گیرد. همچنین تفاوت توزیع میان داده‌های آموزش و اعتبارسنجی (\en{Distribution Mismatch}) می‌تواند به افت شدید عملکرد اعتبارسنجی بینجامد.
+\end{itemize}
+
+جدول~\ref{tab:ch4_under_over} نشانه‌ها و راهکارهای مقابله با این دو وضعیت را خلاصه می‌کند.
+
+\begin{table}[htbp]
+  \centering
+  \caption{مقایسه کم‌برازش (بایاس بالا) و بیش‌برازش (واریانس بالا) و راهکارهای مهندسی هر یک.}
+  \label{tab:ch4_under_over}
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabularx}{\textwidth}{>{\raggedleft\arraybackslash}p{2.7cm} R R}
+    \toprule
+    \textbf{شاخص} & \textbf{کم‌برازش (\en{Underfitting / High Bias})} & \textbf{بیش‌برازش (\en{Overfitting / High Variance})} \\
+    \midrule
+    وضعیت خطا & خطای آموزش و اعتبارسنجی هر دو بالاست. & خطای آموزش بسیار کم است اما خطای اعتبارسنجی افزایش می‌یابد. \\
+    علت اصلی & ظرفیت پایین مدل؛ ناتوانی در درک الگوهای واقعی داده. & پیچیدگی بیش از حد مدل، داده ناکافی، نویز یا آرتیفکت در داده‌ها. \\
+    راهکارها & پیچیده‌تر کردن مدل: افزایش تعداد لایه‌ها، افزایش تعداد نورون‌ها یا انتخاب معماری توانمندتر (مانند \en{MLP} یا بلوک‌های توجه). & توقف زودهنگام (\en{Early Stopping})، افزودن داده باکیفیت و متوازن‌سازی نویز، \en{Dropout} و تنظیم‌سازی \en{L1/L2}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+برای مهار بیش‌برازش از تکنیک‌های \term{تنظیم‌سازی}{Regularization} استفاده می‌شود:
+\begin{enumerate}
+  \item \textbf{\term{توقف زودهنگام}{Early Stopping}:} متوقف کردن آموزش در نقطه‌ای که خطای اعتبارسنجی شروع به افزایش می‌کند (شکل~\ref{fig:ch4_early_stopping}).
+  \item \textbf{\term{حذف تصادفی}{Dropout}:} صفر کردن تصادفی خروجی درصدی از نورون‌ها در هر گام آموزش تا از اتکای بیش از حد شبکه به مسیرهای خاص جلوگیری شود و پیچیدگی مؤثر مدل متعادل گردد.
+  \item \textbf{\term{تنظیم‌سازی $L_1$ و $L_2$}{L1 and L2 Regularization}:} افزودن یک جمله جریمه برای وزن‌های بزرگ به تابع خطای اصلی تا وزن‌هایی که به نویز اختصاص یافته‌اند مهار شوند.
+\end{enumerate}
+
+\begin{formulabox}{توابع خطا با جمله جریمه تنظیم‌سازی \en{L1} و \en{L2}}
+با فرض تابع خطای پایه (مانند \en{MSE}) و ضریب تنظیم‌سازی $\lambda > 0$:
+\begin{align}
+  L_{L1} &= \mathrm{MSE} + \lambda \sum_{j=1}^{d} |w_j| \qquad \text{(\rl{مجموع قدر مطلق وزن‌ها})}, \\
+  L_{L2} &= \mathrm{MSE} + \lambda \sum_{j=1}^{d} w_j^2 \qquad \text{(\rl{مجموع مربع وزن‌ها})}.
+\end{align}
+\end{formulabox}
+
+\begin{notebox}{پرسش تحلیلی: اگر وزن بزرگ متعلق به یک ویژگی خوب و واقعی باشد چه؟}
+در نگاه اول، تنظیم‌سازی \en{L1/L2} تمام وزن‌های بزرگ را جریمه می‌کند و ممکن است این پرسش پیش آید که آیا به ویژگی‌های واقعاً مفید آسیب نمی‌زند؟ پاسخ در سه نکته نهفته است: نخست آنکه با نرمال‌سازی مقیاس ویژگی‌های ورودی، از بزرگ شدن مصنوعی وزن صرفاً به‌دلیل تفاوت واحدها جلوگیری می‌شود. دوم آنکه ویژگی واقعاً مفید به‌قدری خطای اصلی ($\mathrm{MSE}$ یا آنتروپی متقاطع) را کاهش می‌دهد که در تعادل با جمله جریمه $\lambda$ همچنان وزن مؤثر خود را حفظ می‌کند. سوم و مهم‌تر از همه آنکه فلسفه یادگیری عمیق بر بازنمایی توزیع‌شده و ترکیب هم‌زمان هزاران ویژگی استوار است؛ بنابراین کاهش کنترل‌شده یک وزن منفرد برای بهبود تعمیم، آسیب جدی به کل شبکه وارد نمی‌کند (و اگر مسئله‌ای صرفاً با یک ویژگی منفرد و وزن بزرگ حل شود، اصولاً نیازی به شبکه عمیق ندارد).
+\end{notebox}
+
+% ============================================================================
+\section{بازنمایی ورودی و لایه‌های نهفته‌نگاشت (\en{Embedding})}
+\label{sec:ch4_embeddings}
+
+\subsection{از کدگذاری یک‌داغ (\en{One-Hot}) تا بردارهای متراکم نهفته‌نگاشت}
+\label{subsec:ch4_onehot_to_emb}
+
+شبکه‌های عصبی تنها با اعداد و بردارها کار می‌کنند؛ ازاین‌رو نخستین گام در پردازش متن یا دنباله واج‌ها و نویسه‌ها، \term{بازنمایی}{Representation} نمادهای گسسته به‌صورت بردار عددی است. ساده‌ترین روش، \term{کدگذاری یک‌داغ}{One-Hot Encoding} است که در آن به هر واژه از واژگان به اندازه $|V|$ یک بردار به طول $|V|$ نسبت داده می‌شود که فقط در اندیس متناظر با آن واژه برابر $1$ و در سایر خانه‌ها برابر $0$ است.
+
+اگرچه کدگذاری یک‌داغ ساده است، سه اشکال بنیادی دارد:
+\begin{enumerate}
+  \item \textbf{تُنُک و پُربعد بودن (\en{Sparse \& High-Dimensional}):} با رشد اندازه واژگان (مثلاً ده‌ها هزار واژه)، طول بردارها و حافظه مصرفی به‌شدت افزایش می‌یابد، در حالی که تقریباً تمام درایه‌ها صفر هستند.
+  \item \textbf{سخت‌کد و بدون یادگیری (\en{Hard-Coded}):} بردارها به‌صورت دستی و صرفاً بر اساس ترتیب واژگان تعریف می‌شوند.
+  \item \textbf{متعامد بودن (\en{Orthogonality}):} ضرب داخلی هر دو بردار یک‌داغ متمایز دقیقاً برابر صفر است ($\mathbf{o}_i \cdot \mathbf{o}_j = 0$ برای $i \neq j$). بنابراین در این فضا هیچ معیاری برای بیان شباهت معنایی یا نحوی میان واژگان (مانند نام شهرها یا کلمات هم‌خانواده) وجود ندارد.
+\end{enumerate}
+
+راه‌حل جایگزین، استفاده از \term{بردارهای نهفته‌نگاشت}{Word Embeddings} است (شکل~\ref{fig:ch4_onehot_emb}). در این روش به جای طول $|V|$، یک بُعد ثابت و بسیار کوچک‌تر مانند $D$ (مثلاً $300$ یا $768$) انتخاب می‌کنیم و به هر واژه یک بردار \term{متراکم}{Dense} از اعداد حقیقی در فضای $\mathbb{R}^D$ نسبت می‌دهیم. این بردارها به‌صورت سطرهای یک ماتریس وزن $\mathbf{E} \in \mathbb{R}^{|V| \times D}$ ذخیره می‌شوند. ضرب یک بردار یک‌داغ $\mathbf{o}_i \in \mathbb{R}^{1 \times |V|}$ در ماتریس $\mathbf{E}$ دقیقاً معادل انتخاب سطر $i$-ام ماتریس است؛ به همین دلیل از نظر عملیاتی، لایه امبدینگ معادل یک \term{جدول مراجعه}{Lookup Table} و از نظر ریاضی معادل یک نگاشت خطی بدون بایاس است:
+\begin{equation}
+  \mathbf{e}_i = \mathbf{o}_i \mathbf{E} = \mathbf{E}_{i, :} \in \mathbb{R}^{1 \times D}.
+  \label{eq:ch4_lookup}
+\end{equation}
+در آغاز آموزش، درایه‌های ماتریس $\mathbf{E}$ به‌صورت تصادفی مقداردهی می‌شوند و در طول آموزش شبکه روی یک وظیفه پیش‌بینی متنی، خطای پیش‌بینی از طریق پس‌انتشار به لایه امبدینگ بازگشته و وزن‌ها را به‌تدریج به‌روزرسانی می‌کند تا واژگان دارای بافت و هم‌وقوعی مشابه، بردارهای نزدیکی در فضای $\mathbb{R}^D$ پیدا کنند.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.52\textwidth, height=0.30\textheight, keepaspectratio]{843c0d4f551faa7a4930b42288f8d240663e6c34.png}
+  \caption{مقایسه بردارهای یک‌داغ (تُنُک، پُربعد و سخت‌کد) در برابر بردارهای نهفته‌نگاشت (متراکم، کم‌بُعد و یادگرفته‌شده از داده).}
+  \label{fig:ch4_onehot_emb}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{نهفته‌نگاشت ایستا (\en{Static Embedding}) و معماری \en{Word2Vec}}
+\label{subsec:ch4_static_word2vec}
+
+\begin{keybox}{تعریف نهفته‌نگاشت ایستا (\en{Static Embedding})}
+هر روشی که طی آن بردار خروجی یک واژه، تابعی از تمامی جملاتی باشد که آن واژه در زمان آموزش در بافت آن‌ها ظاهر شده است. این مدل‌ها در زمان آموزش \textbf{مبتنی بر بافت (\en{Context-Based})} اما در زمان استنتاج \textbf{مستقل از بافت (\en{Context-Independent})} هستند.
+\end{keybox}
+
+در زمان استفاده از یک امبدینگ ایستا، واژه به تنهایی و بدون دیدن جمله فعلی وارد یک جدول مراجعه می‌شود؛ یعنی آنچه پس از اتمام پیش‌آموزش ذخیره و دانلود می‌شود، صرفاً یک فایل جدولی است (شبکه آموزش‌دهنده کنار گذاشته می‌شود). در این فایل، برای مثال واژه «شیر» دقیقاً یک سطر با $300$ عدد ثابت دارد و بدون نیاز به اجرای شبکه عصبی مستقیماً از حافظه خوانده می‌شود.
+
+مشهورترین خانواده امبدینگ‌های ایستا، \en{Word2Vec} است که دو معماری مکمل ارائه می‌دهد (شکل~\ref{fig:ch4_word2vec}):
+\begin{itemize}
+  \item \textbf{\term{کیسه پیوسته کلمات}{Continuous Bag of Words} (\en{CBOW}):} واژگان پیرامون (\en{Context}) درون یک پنجره (مثلاً $w(t-2), w(t-1), w(t+1), w(t+2)$) را دریافت کرده، بردار آن‌ها را جمع (یا میانگین‌گیری) می‌کند و هدف آن پیش‌بینی واژه هدف میانی (\en{Target}، یعنی $w(t)$) است.
+  \item \textbf{\en{Skip-Gram}:} یک واژه ورودی ($w(t)$) را دریافت می‌کند و هدف آن پیش‌بینی تک‌تک واژگان پیرامون (\en{Context}) است.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.76\textwidth, height=0.30\textheight, keepaspectratio]{640edea8f0797d646a3d8ea2c9444f0ad0b29ec1.png}
+  \caption{مقایسه دو معماری \en{Word2Vec}: در \en{CBOW} واژه میانی از روی مجموع بافت پیش‌بینی می‌شود و در \en{Skip-Gram} واژگان بافت از روی واژه هدف پیش‌بینی می‌شوند.}
+  \label{fig:ch4_word2vec}
+\end{figure}
+
+\begin{notebox}{پرسش تحلیلی: برای داده‌ای با واژگان نادر (\en{Rare Words}) زیاد، \en{CBOW} بهتر است یا \en{Skip-Gram}؟}
+پاسخ دقیق \textbf{\en{Skip-Gram}} است. در معماری \en{CBOW}، بردار تمام واژگان موجود در پنجره بافت با یکدیگر جمع می‌شوند؛ در نتیجه سهم واژگان کلیدی و به‌ویژه واژگان نادر در میان واژگان پرتکرار یا کم‌اثرتر بافت (مثلاً در جمله «من مریض شدم رفتم به دکتر»، واژگان «رفتم» و «به» در کنار «مریض» و «دکتر») رقیق و خنثی می‌شود. در مقابل، \en{Skip-Gram} برای هر جفت $(w_{\text{target}}, w_{\text{context}})$ به‌صورت مستقل خطا محاسبه کرده و وزن‌ها را به‌روزرسانی می‌کند؛ بنابراین حتی اگر یک واژه نادر تنها چند بار در پیکره دیده شده باشد، اطلاعات نحوی و معنایی همان بافت‌های معدود مستقیماً در بردار آن ثبت می‌شود.
+\end{notebox}
+
+\subsubsection{محدودیت‌های نهفته‌نگاشت ایستا}
+مهم‌ترین چالش‌های امبدینگ‌های ایستا در پردازش زبان و گفتار عبارت‌اند از:
+\begin{enumerate}
+  \item \textbf{ناتوانی در تمایز هم‌نویسه‌ها و چندمعنایی:} در زبان فارسی، واژه «شیر» می‌تواند به معنای «شیر جنگل»، «شیر آب» یا «شیر خوراکی» باشد، اما امبدینگ ایستا تنها یک بردار ثابت (نوعی میانگین از همه بافت‌های دیده‌شده) به آن نسبت می‌دهد. در تبدیل متن به گفتار این مشکل حیاتی‌تر است؛ زیرا هم‌نویسه‌هایی مانند «کِرم / کِرِم / کَرَم» یا «مَرد / مُرد» نه‌تنها معنای متفاوت، بلکه \textbf{تلفظ و دنباله واج متفاوت} دارند و یک بردار ایستا نمی‌تواند در زمان استنتاج تشخیص دهد کدام تلفظ مدنظر است.
+  \item \textbf{ناتوانی در مدل‌سازی وابستگی‌های بافتی مانند ارجاع‌یابی (\en{Coreference}):} در جمله «من این کتاب را به علی دادم، او خوشحال شد»، بازنمایی ضمیر «او» باید در این جمله خاص به «علی» نزدیک شود؛ در حالی که امبدینگ ایستا همیشه بردار یکسانی به «او» اختصاص می‌دهد.
+  \item \textbf{واژگان خارج از دایره واژگان (\en{Out-of-Vocabulary / OOV}) و دامنه‌های تخصصی:} اگر در یک کاربرد تخصصی بخش بزرگی از کلمات غیراستاندارد یا \en{OOV} باشند، جدول امبدینگ ازپیش‌آموزش‌دیده فاقد مدخل برای آن‌هاست و نیاز به آموزش از ابتدا یا تنظیم دقیق با داده‌های دامنه جدید وجود دارد.
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\subsection{تطبیق پایین‌دستی و پایپ‌لاین رفع ابهام هم‌نویسه‌ها و \en{G2P}}
+\label{subsec:ch4_g2p_pipeline}
+
+پیش از ورود به امبدینگ‌های پویا، لازم است بدانیم در بخش پیشانی یک سامانه \en{TTS} چگونه می‌توان از فرهنگ لغت، طبقه‌بندهای بافت‌محور و مدل‌های دنباله-به-دنباله به‌صورت سلسله‌مراتبی برای تبدیل متن نرمال‌شده به دنباله واج استفاده کرد (شکل~\ref{fig:ch4_g2p_pipeline}).
+
+\begin{figure}[htbp]
+  \begin{slptikz}
+  \resizebox{0.95\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=1.0cm and 1.3cm]
+    \node[slpboxaccent] (in) {\rl{واژه ورودی} \\ (\en{Normalized Word})};
+    \node[diamond, aspect=2.1, draw=NavyPrimary, fill=IceFill, thick, font=\small, align=center, right=1.1cm of in] (oov) {\rl{در فرهنگ لغت} \\ \rl{موجود است؟}};
+    \node[diamond, aspect=2.1, draw=NavyPrimary, fill=IceFill, thick, font=\small, align=center, right=1.4cm of oov] (homo) {\rl{هم‌نویسه} \\ (\en{Homograph})\rl{؟}};
+    \node[slpboxgreen, right=1.4cm of homo] (dict) {\rl{خواندن مستقیم واج} \\ \rl{از فرهنگ لغت} \\ (\en{Dictionary Lookup})};
+    \node[slpboxamber, below=1.2cm of homo, text width=4.3cm] (clf) {\rl{طبقه‌بند سراسری شرطی} \\ (\en{Global Conditional Classifier}) \\ \scriptsize \rl{ماسک کلاس‌های نامعتبر} \\ \scriptsize \en{Softmax + Argmax}};
+    \node[slpbox, below=1.2cm of oov, text width=4.4cm] (seq) {\rl{شکستن به نویسه + مدل \en{Seq2Seq}} \\ (\en{Character-level G2P}) \\ \scriptsize \rl{آموزش‌دیده روی جفت‌های (نویسه، واج)}};
+
+    \draw[slparrow] (in) -- (oov);
+    \draw[slparrow] (oov) -- node[above, font=\scriptsize] {\rl{بله}} (homo);
+    \draw[slparrow] (oov) -- node[left, font=\scriptsize] {\rl{خیر (\en{OOV})}} (seq);
+    \draw[slparrow] (homo) -- node[above, font=\scriptsize] {\rl{خیر}} (dict);
+    \draw[slparrow] (homo) -- node[right, font=\scriptsize] {\rl{بله}} (clf);
+  \end{tikzpicture}%
+  }
+  \end{slptikz}
+  \caption{جریان تصمیم‌گیری سلسله‌مراتبی بخش پیشانی \en{TTS} برای تبدیل واژه به واج (\en{G2P}) با بهینه‌سازی هزینه محاسباتی.}
+  \label{fig:ch4_g2p_pipeline}
+\end{figure}
+
+این پایپ‌لاین از نظر مهندسی بسیار مقرون‌به‌صرفه است؛ زیرا در سه سطح به ترتیب افزایش هزینه محاسباتی عمل می‌کند:
+\begin{enumerate}
+  \item \textbf{واژه موجود در فرهنگ لغت و غیرهم‌نویسه:} تلفظ به‌صورت مستقیم و تقریباً بدون هزینه محاسباتی از فرهنگ لغت واجی (مانند فرهنگ‌های فارسی در سطح واژه و جمله) استخراج می‌شود.
+  \item \textbf{واژه هم‌نویسه (\en{Homograph}):} در اینجا از یک طبقه‌بند روی بازنمایی بافت جمله (حتی در صورت استفاده از امبدینگ‌های ایستا، با دادن بردار واژگان پیرامون به لایه طبقه‌بند) استفاده می‌شود. دو نکته معماری مهم در این مرحله مطرح است:
+  \begin{itemize}
+    \item \textbf{چرا یک طبقه‌بند سراسری (\en{Global Classifier}) به جای طبقه‌بند جداگانه برای هر هم‌نویسه؟} ساخت یک طبقه‌بند مستقل برای هر یک از صدها هم‌نویسه، هم از نظر نگهداری پرهزینه است و هم برای هم‌نویسه‌هایی که داده آموزشی کمی دارند دچار مشکل می‌شود. در مقابل، یک طبقه‌بند سراسری با وزن‌های مشترک می‌تواند ویژگی‌های نحوی مشترک میان هم‌نویسه‌ها (مثلاً نشانه‌های نقش اسم در برابر فعل مانند حروف اضافه یا ضمایر ملکی) را یاد بگیرد و دانش آموخته‌شده از هم‌نویسه‌های پرداده را به هم‌نویسه‌های کم‌داده منتقل کند.
+    \item \textbf{چگونه خروجی را محدود به تلفظ‌های مجاز همان هم‌نویسه کنیم؟} از \term{طبقه‌بند شرطی}{Conditional Classifier} استفاده می‌شود: لایه خطی روی تمام تلفظ‌های هم‌نویسه‌ها لاجیت تولید می‌کند، اما پیش از اعمال \en{Softmax}، کلاس‌های نامعتبر (تلفظ‌های متعلق به سایر واژگان) ماسک/حذف می‌شوند تا توزیع احتمال صرفاً میان کاندیداهای معتبر آن واژه (مثلاً فقط «کِرم»، «کِرِم» و «کَرَم») نرمال شود. در فاز استنتاج نیز چون پاسخ باید قطعی باشد، از \en{Argmax} (\en{Greedy}) استفاده می‌شود.
+  \end{itemize}
+  \item \textbf{واژه خارج از دایره واژگان (\en{OOV}):} وقتی واژه در فرهنگ لغت نیست، سطح واژه کارایی ندارد. ایده کلیدی، \textbf{شکستن واژه به دنباله‌ای از نویسه‌ها (\en{Characters / Graphemes})} و استفاده از یک مدل دنباله-به-دنباله (\en{Seq2Seq}) است که روی جفت‌های (دنباله نویسه، دنباله واج) استخراج‌شده از فرهنگ لغت آموزش دیده است. دلیل نیاز به معماری \en{Seq2Seq} (و ناکافی بودن دسته‌بندی چندکلاسه ساده) آن است که تعداد واج‌های خروجی لزوماً برابر تعداد نویسه‌های ورودی نیست (مثلاً در فارسی، مصوت‌های کوتاه نوشته نمی‌شوند اما در دنباله واج ظاهر می‌شوند).
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\subsection{نهفته‌نگاشت پویا (\en{Dynamic / Contextual Embedding}) و یادگیری خودنظارتی}
+\label{subsec:ch4_dynamic_bert}
+
+برای رفع محدودیت‌های ذاتی امبدینگ ایستا، به سراغ \term{نهفته‌نگاشت پویا و بافت‌محور}{Dynamic Contextual Embedding} می‌رویم.
+
+\begin{keybox}{تعریف نهفته‌نگاشت پویا (\en{Dynamic / Contextual Embedding})}
+هر روشی که طی آن بردار خروجی یک واژه، تابعی از کل واژگان موجود در جمله فعلی باشد. در زمان استنتاج، کل جمله وارد شبکه می‌شود و شبکه بر اساس رابطه هر واژه با همسایگانش، بردار نهایی آن را در لحظه می‌سازد. بنابراین چیزی که ذخیره و دانلود می‌شود، \textbf{وزن‌ها و بایاس‌های کل شبکه عصبی} است و بردار واژه پیش از ورود جمله به شبکه وجود خارجی ندارد.
+\end{keybox}
+
+برای آنکه شبکه بتواند هنگام ساخت بردار یک واژه به کل جمله نگاه کند، دو رویکرد معماری اصلی وجود دارد:
+\begin{enumerate}
+  \item \textbf{رویکرد بازگشتی (\en{Recurrent} -- مانند \en{RNN}، \en{LSTM} و \en{BiLSTM}):} ورودی‌ها به‌صورت ترتیبی و گام‌به‌گام پردازش می‌شوند و اطلاعات هر گام از طریق \term{حالت پنهان}{Hidden State} به گام بعد منتقل می‌شود (در نوع دوطرفه \en{BiLSTM} هم از چپ به راست و هم از راست به چپ). چالش اصلی این رویکرد، کندی پردازش ترتیبی و \term{محو شدن گرادیان}{Vanishing Gradient} در دنباله‌های طولانی است که باعث فراموشی اطلاعات دورتر می‌شود.
+  \item \textbf{رویکرد موازی (\en{Parallel} -- \term{خودتوجهی}{Self-Attention}):} نمایش تمام موقعیت‌های ورودی به‌طور هم‌زمان در اختیار شبکه قرار دارد. برای هر موقعیت (به عنوان \en{Query}) میزان ارتباط آن با تمام موقعیت‌های دیگر (به عنوان \en{Key}) محاسبه شده و بر اساس وزن‌های ارتباط، اطلاعات مقادیر (\en{Value}) ترکیب می‌شوند تا نمایش جدید و بافت‌محور هر موقعیت به دست آید.
+\end{enumerate}
+
+\subsubsection{یادگیری خودنظارتی و پیش‌آموزش مدل \en{BERT}}
+آموزش شبکه‌های عمیق بافت‌محور نیازمند حجم عظیمی از داده است. در \term{یادگیری بانظارت}{Supervised Learning}، انسان باید داده‌ها را به‌صورت دستی برچسب بزند (مانند برچسب‌گذاری حس مثبت/منفی جملات یا اعراب‌گذاری تمام هم‌نویسه‌ها در کل اینترنت) که بسیار پرهزینه و گلوگاه اصلی هوش مصنوعی (\en{Annotation Bottleneck}) است. جهش اصلی در مدل‌های زبانی نوین با \term{یادگیری خودنظارتی}{Self-Supervised Learning} رخ داد که در آن برچسب به‌صورت خودکار از خود متن خام تولید می‌شود.
+
+مدل \en{BERT} نمونه شاخص این رویکرد است که در فاز \term{پیش‌آموزش}{Pre-training} با دو وظیفه خودنظارتی آموزش می‌بیند (شکل~\ref{fig:ch4_bert_pretrain}):
+\begin{itemize}
+  \item \textbf{\term{مدل‌سازی زبان نقاب‌دار}{Masked Language Modeling} (\en{MLM}):} بخشی از واژگان جمله با توکن \en{[MASK]} پوشانده می‌شود و شبکه باید واژه اصلی را از روی بافت دوطرفه پیش‌بینی کند (یک مسئله دسته‌بندی چندکلاسه روی کل واژگان، مثلاً به اندازه $|V| = 30522$). مسیر تبدیل ابعاد در سر پیش‌بینی \en{MLM} روی خروجی لایه دوازدهم ($768$-بعدی) به‌صورت زیر است:
+  \begin{equation}
+    H_{\text{mask}} \in \mathbb{R}^{1 \times 768}
+    \;\xrightarrow{\text{Linear: } 768 \times 768}\;
+    \text{Hidden} \in \mathbb{R}^{1 \times 768}
+    \;\xrightarrow{\text{Linear: } 768 \times 30522}\;
+    \text{Logits} \in \mathbb{R}^{1 \times 30522}.
+    \label{eq:ch4_bert_mlm_dims}
+  \end{equation}
+  \item \textbf{\term{پیش‌بینی جمله بعدی}{Next Sentence Prediction} (\en{NSP}):} به مدل جفت جمله‌ای داده می‌شود و باید تشخیص دهد آیا جمله دوم واقعاً در متن اصلی بلافاصله پس از جمله اول آمده یا به‌تصادف انتخاب شده است. این وظیفه یک دسته‌بندی دودویی است؛ بنابراین بردار بازنمایی توکن آغازین \en{[CLS]} با بُعد $1 \times 768$ به یک لایه خطی $768 \times 2$ همراه با \en{Softmax} (یا $768 \times 1$ همراه با \en{Sigmoid}) داده می‌شود تا ابعاد خروجی به $1 \times 2$ (یا $1 \times 1$) تبدیل شود.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.76\textwidth, height=0.36\textheight, keepaspectratio]{73df1e20f721fb9872872422aa697fb5d335884a.png}
+  \caption{فرآیند پیش‌آموزش خودنظارتی مدل \en{BERT} (با \en{MLM} و \en{NSP}) و انتقال یادگیری (\en{Transfer Learning}) از طریق تنظیم دقیق روی وظیفه پایین‌دستی.}
+  \label{fig:ch4_bert_pretrain}
+\end{figure}
+
+پس از پایان پیش‌آموزش، دو شیوه اصلی برای بهره‌برداری از شبکه در فاز استنتاج و وظایف پایین‌دستی وجود دارد:
+\begin{enumerate}
+  \item \textbf{استخراج ویژگی (\en{Feature Extraction}):} سر خروجی \en{MLM} حذف می‌شود و وزن‌های لایه‌های ۱ تا ۱۲ حفظ می‌گردند. با دادن هر جمله جدید به شبکه، خروجی لایه ۱۲ برای هر توکن یک بردار $768$-بعدی اعشاری و وابسته به بافت است (و برای به دست آوردن امبدینگ کل جمله می‌توان از میانگین‌گیری بردارهای توکن‌ها استفاده کرد).
+  \item \textbf{\term{انتقال یادگیری و تنظیم دقیق}{Transfer Learning \& Fine-Tuning}:} یک لایه طبقه‌بند (\en{Classifier Head}، به‌صورت یک لایه خطی یا یک \en{MLP} بسته به پیچیدگی وظیفه) روی شبکه ازپیش‌آموزش‌دیده قرار می‌گیرد و با داده برچسب‌دار و محدودِ وظیفه هدف (مثلاً دسته‌بندی بیماری، تشخیص هم‌نویسه یا تحلیل احساسات)، سر طبقه‌بند یا کل شبکه آموزش/تنظیم دقیق می‌شود.
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\subsection{تفسیرپذیری و ارزیابی فضای نهفته‌نگاشت: قیاس برداری، \en{t-SNE} و کاوشگری}
+\label{subsec:ch4_interpretability}
+
+از آنجا که شبکه‌های عصبی ماهیتی شبیه «جعبه سیاه» (\en{Black Box}) دارند، برای سنجش کیفیت بازنمایی‌های آموخته‌شده و درک اطلاعات ذخیره‌شده در هر لایه، از سه ابزار کلیدی استفاده می‌شود:
+
+\subsubsection{۱. قیاس برداری (\en{Analogy}) در فضاهای متنی و گفتاری}
+\term{قیاس برداری}{Analogy} به معنای توانایی مدل در کشف روابط ساختاری خطی است؛ به‌گونه‌ای که بردار تفاضل میان یک جفت مفهوم، در جای دیگری از فضای برداری نیز همان رابطه را بازتولید کند. نمونه کلاسیک در پردازش متن (شکل~\ref{fig:ch4_analogy}) رابطه زیر است:
+\begin{equation}
+  \vec{v}_{\text{King}} - \vec{v}_{\text{Man}} + \vec{v}_{\text{Woman}} \approx \vec{v}_{\text{Queen}}.
+  \label{eq:ch4_word_analogy}
+\end{equation}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.52\textwidth, height=0.30\textheight, keepaspectratio]{6a877ad2d5c4627c30d5a19fd7a49242ad2327f3.png}
+  \caption{قیاس برداری در فضای نهفته‌نگاشت واژگان: بردار تغییر جنسیت از \en{Man} به \en{Woman} با بردار تبدیل \en{King} به \en{Queen} هم‌جهت و هم‌طول است.}
+  \label{fig:ch4_analogy}
+\end{figure}
+
+پژوهش‌های جدید در پردازش گفتار خودنظارتی نشان داده‌اند که دقیقاً همین پدیده به شکل \term{حساب برداری واج‌شناختی}{Phonological Vector Arithmetic} در فضای بازنمایی واج‌ها نیز رخ می‌دهد. برای نمونه، اگر بردار واج بی‌واک \en{[t]} را از واج واک‌دار \en{[d]} کم کنیم (که بیانگر جهت ویژگی «واک‌داری» یا \en{Voicing} است) و آن را به واج بی‌واک \en{[p]} اضافه کنیم، بردار حاصل بسیار نزدیک به واج واک‌دار \en{[b]} قرار می‌گیرد:
+\begin{equation}
+  \vec{v}_{[d]} - \vec{v}_{[t]} + \vec{v}_{[p]} \approx \vec{v}_{[b]}.
+  \label{eq:ch4_phone_analogy}
+\end{equation}
+به‌طور مشابه، جابه‌جایی میان جفت‌های لثوی (\en{Alveolar}: \en{[t]}, \en{[d]}) و دولبی (\en{Bilabial}: \en{[p]}, \en{[b]}) در امتداد جهت ویژگی \term{جایگاه تولید}{Place of Articulation} انجام می‌شود (در حالی که هر چهار واج از نظر شیوه تولید انسدادی هستند). چنین روابط خطی و تفسیرپذیری، علاوه بر سنجش کیفیت بازنمایی مدل، کاربردهای بالقوه مهمی در سنتز کنترل‌شده گفتار (مانند استخراج بردار لهجه و شبیه‌سازی صدا یا \en{Voice Cloning}) فراهم می‌کند.
+
+\subsubsection{۲. بصری‌سازی با \en{t-SNE}}
+برای مشاهده شهودی ساختار فضای برداری پُربعد (مثلاً $768$-بعدی)، از الگوریتم‌های کاهش بُعد مانند \en{t-SNE} استفاده می‌شود که بردارها را به صفحه دوبعدی نگاشت می‌کنند. شکل~\ref{fig:ch4_tsne} نمونه خوشه‌بندی کلاس‌های واجی (مانند واکه‌ها، خیشومی‌ها، سایشی‌ها و انسدادی‌ها) را در مدل‌های گفتاری نشان می‌دهد. با این حال باید توجه داشت که \en{t-SNE} صرفاً یک ابزار کیفی و بصری است؛ جداشدگی ظاهری خوشه‌ها در نگاشت دوبعدی به تنهایی اثبات‌کننده دقت بالای بازنمایی در وظایف واقعی نیست.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth, height=0.26\textheight, keepaspectratio]{941811d1875985f728313d1623f7224a03179d4c.png}
+  \caption{بصری‌سازی \en{t-SNE} از خوشه‌بندی کلاس‌های واجی در بازنمایی مدل‌های گفتاری برای زبان‌های انگلیسی (\en{EN})، فرانسوی (\en{FR}) و دوزبانه (\en{EN+FR}).}
+  \label{fig:ch4_tsne}
+\end{figure}
+
+\subsubsection{۳. کاوشگری (\en{Probing})}
+روش علمی و کمی برای پاسخ به این پرسش که «درون جعبه سیاه یک شبکه عصبی چه می‌گذرد و هر لایه دقیقاً چه اطلاعاتی ذخیره کرده است»، \term{کاوشگری}{Probing} نام دارد. مراحل اجرای آن عبارت‌اند از:
+\begin{enumerate}
+  \item وزن‌های مدل اصلی ازپیش‌آموزش‌دیده را کاملاً \textbf{ثابت (\en{Freeze})} نگه می‌داریم تا تغییری در بازنمایی آن ایجاد نشود.
+  \item روی خروجی یک لایه مشخص (مثلاً لایه‌های میانی برای ویژگی‌های آوایی) یک مدل طبقه‌بندی ساده و کوچک (\en{Probe}) قرار می‌دهیم.
+  \item این کاوشگر را روی یک مجموعه داده برچسب‌دار برای یک وظیفه مشخص (مانند تشخیص \term{شیوه تولید}{Manner of Articulation} در بازشناسی واج، یا استخراج اطلاعات زبان و گوینده) آموزش داده و دقت (\en{Accuracy}) آن را گزارش می‌کنیم.
+\end{enumerate}
+دقت بالای کاوشگر در لایه $l$-ام نشان می‌دهد آن ویژگی زبانی یا آوایی به‌طور صریح و قابل‌استخراج در بازنمایی لایه $l$-ام رمزگذاری شده است.
+
+% ============================================================================
+\section{رمزگذاری موقعیت (\en{Positional Encoding})}
+\label{sec:ch4_positional_encoding}
+
+\subsection{چرا خودتوجهی موازی به اطلاعات موقعیت نیاز دارد؟}
+\label{subsec:ch4_why_pe}
+
+نکته بنیادین آن است که \term{رمزگذاری موقعیت}{Positional Encoding} (\en{PE}) صرفاً در \textbf{نهفته‌نگاشت‌های پویا با رویکرد موازی (\en{Self-Attention})} معنا پیدا می‌کند؛ زیرا:
+\begin{itemize}
+  \item در امبدینگ ایستا، مدل اساساً مستقل از بافت و جمله است و ترتیب نقشی ندارد.
+  \item در مدل‌های بازگشتی (\en{RNN / LSTM})، ورودی‌ها گام‌به‌گام و به ترتیب زمانی وارد شبکه می‌شوند و حالت پنهان به‌صورت ذاتی ترتیب را ثبت می‌کند (مثلاً در واژه «توت»، حرف «ت» نخست با حرف «ت» سوم حالت پنهان متفاوتی دارد، زیرا پیش از دومی حروف «ت» و «و» دیده شده‌اند).
+\end{itemize}
+در مقابل، سازوکار خودتوجهی موازی تمام توکن‌ها را هم‌زمان مانند یک «کیسه توکن» (\en{Bag of Tokens}) پردازش می‌کند و ذاتاً نسبت به جایگشت (\term{ناوردایی جایگشتی}{Permutation Invariance}) بی‌تفاوت است.
+
+\begin{examplebox}{مثال نقض عددی: ناتوانی خودتوجهی بدون رمزگذاری موقعیت}
+دو جمله متضاد زیر را در نظر بگیرید:
+\[
+  \text{\rl{جمله ۱: «ایران آمریکا را شکست داد»}} \qquad \text{\rl{در برابر}} \qquad \text{\rl{جمله ۲: «آمریکا ایران را شکست داد»}}.
+\]
+فرض کنید برای ساخت بازنمایی بافت‌محور واژه کانونی «شکست»، بردار پرس‌وجوی آن برابر $\mathbf{q} = [1,\, 1]$ و بردار کلید دو واژه «ایران» و «آمریکا» به ترتیب برابر $\mathbf{k}_{\text{ایران}} = [2,\, 0]$ و $\mathbf{k}_{\text{آمریکا}} = [0,\, 2]$ باشد. امتیازهای ضرب داخلی به صورت زیر به دست می‌آیند:
+\[
+  \mathbf{q} \cdot \mathbf{k}_{\text{ایران}} = [1,\, 1]\cdot[2,\, 0] = 2, \qquad
+  \mathbf{q} \cdot \mathbf{k}_{\text{آمریکا}} = [1,\, 1]\cdot[0,\, 2] = 2.
+\]
+چه از نرمال‌سازی ساده (تقسیم بر مجموع $2 + 2 = 4$) و چه از تابع \en{Softmax} ($\frac{e^2}{e^2 + e^2}$) استفاده کنیم، وزن توجه هر دو واژه دقیقاً برابر $0.5$ خواهد شد. در نتیجه، با فرض بردارهای مقدار $\mathbf{v}_{\text{ایران}}$ و $\mathbf{v}_{\text{آمریکا}}$ (مثلاً هر دو برابر $[1,\, 1]$)، بردار بافت نهایی برای واژه «شکست» برابر است با:
+\[
+  \mathbf{c}_{\text{شکست}} = 0.5\,\mathbf{v}_{\text{ایران}} + 0.5\,\mathbf{v}_{\text{آمریکا}}.
+\]
+به دلیل خاصیت جابه‌جایی‌پذیری جمع، جابه‌جا کردن جایگاه «ایران» و «آمریکا» در جمله هیچ تغییری در محاسبات ایجاد نمی‌کند و مدل برای هر دو جمله با معانی کاملاً متضاد، بردار خروجی یکسانی تولید می‌کند! تنها تفاوت این دو جمله، \textbf{موقعیت (\en{Position})} واژگان در دنباله است.
+\end{examplebox}
+
+% ----------------------------------------------------------------------------
+\subsection{جایگاه در معماری و نحوه اعمال}
+\label{subsec:ch4_pe_placement}
+
+برای طراحی رمزگذاری موقعیت، باید به سه پرسش بنیادین پاسخ داد (شکل~\ref{fig:ch4_pe_arch}):
+\begin{enumerate}
+  \item \textbf{محل قرارگیری در معماری کجاست؟} دقیقاً \textbf{پس از لایه امبدینگ اولیه و پیش از ورود به لایه توجه} (\en{Self-Attention} یا \en{Cross-Attention}). پیش از لایه امبدینگ هنوز بردار عددی وجود ندارد، و در لحظه محاسبه توجه شبکه باید بداند هر توکن در کدام موقعیت قرار گرفته است.
+  \item \textbf{نحوه اعمال به بردار امبدینگ چگونه است؟} دو گزینه مطرح است: \term{الحاق}{Concatenation} (افزودن چند بُعد جدید به انتهای بردار امبدینگ) یا \term{جمع عنصر به عنصر}{Element-wise Addition}. روش استاندارد، \textbf{جمع کردن} است؛ زیرا در شبکه‌های عمیق بُعد مدل (مثلاً $d = 512$) به‌دقت تنظیم می‌شود و الحاق باعث افزایش بُعد و سنگین شدن تمام ماتریس‌های وزن در لایه‌های بعدی می‌گردد. با روش جمع، یک ماتریس رمزگذاری موقعیت $\mathbf{P} \in \mathbb{R}^{L_{\max} \times d}$ (برای نمونه $\mathbf{P} \in \mathbb{R}^{100 \times 512}$ برای پوشش حداکثر $100$ موقعیت با بُعد $512$) تعریف شده و سطر متناظر با موقعیت $\mathrm{pos}$ به بردار امبدینگ آن توکن اضافه می‌شود:
+  \begin{equation}
+    \mathbf{x}_{\mathrm{pos}} = \mathbf{e}_{\mathrm{pos}} + \mathbf{P}_{\mathrm{pos}, :} \in \mathbb{R}^{1 \times d}.
+    \label{eq:ch4_pe_add}
+  \end{equation}
+  \item \textbf{ماتریس $\mathbf{P}$ چگونه مقداردهی می‌شود؟} این موضوع دو رویکرد اصلی دارد که در بخش بعد تحلیل می‌کنیم.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \begin{slptikz}
+  \resizebox{0.94\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=0.85cm and 1.1cm]
+    % Left: Parallel with PE
+    \node[slpbox] (tok) {\rl{دنباله ورودی} \\ \scriptsize \rl{توکن ۱، توکن ۲، ...، توکن $n$}};
+    \node[slpbox, above=0.8cm of tok] (emb) {\rl{لایه امبدینگ اولیه} \\ $\mathbf{E} \in \mathbb{R}^{n \times d}$};
+    \node[circle, draw=AmberBorder, fill=CreamFill, thick, inner sep=2.5pt, above=0.75cm of emb] (plus) {$+$};
+    \node[slpboxamber, right=1.0cm of plus] (pe) {\rl{رمزگذاری موقعیت} \\ $\mathbf{P} \in \mathbb{R}^{L_{\max} \times d}$};
+    \node[slpboxaccent, above=0.75cm of plus] (att) {\rl{لایه توجه موازی} \\ (\en{Self-Attention})};
+
+    \draw[slparrow] (tok) -- (emb);
+    \draw[slparrow] (emb) -- (plus);
+    \draw[slparrow] (pe) -- (plus);
+    \draw[slparrow] (plus) -- (att);
+
+    % Right: 3 design questions summary box
+    \node[slpboxgreen, right=1.8cm of pe, yshift=0.3cm, text width=5.6cm, align=right] (qbox) {%
+      \rl{\textbf{سه تصمیم کلیدی در طراحی \en{PE}:}}\\[3pt]
+      \rl{\scriptsize ۱. \textbf{جایگاه:} پس از امبدینگ اولیه و پیش از توجه}\\
+      \rl{\scriptsize ۲. \textbf{نحوه اعمال:} جمع عنصر به عنصر (حفظ بُعد $d$)}\\
+      \rl{\scriptsize ۳. \textbf{مقداردهی:} قابل یادگیری یا فرمول سینوسی}%
+    };
+    \draw[slpdash] (pe.east) -- (qbox.west);
+  \end{tikzpicture}%
+  }
+  \end{slptikz}
+  \caption{جایگاه رمزگذاری موقعیت در معماری مبتنی بر توجه موازی و سه محور اصلی طراحی آن.}
+  \label{fig:ch4_pe_arch}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{روش‌های مقداردهی: قابل یادگیری در برابر فرمول سینوسی}
+\label{subsec:ch4_pe_methods}
+
+هدف اصلی در مقداردهی ماتریس $\mathbf{P}$ آن است که هر موقعیت بردار یکتا و متمایزی داشته باشد تا بردار «ایران در موقعیت ۱» با «ایران در موقعیت ۲» متفاوت شود. دو روش اصلی بدین شرح است:
+
+\subsubsection{۱. ماتریس موقعیت قابل یادگیری (\en{Learnable Position Embedding Matrix})}
+در این روش، ماتریس $\mathbf{P} \in \mathbb{R}^{L_{\max} \times d}$ شامل پارامترهای قابل آموزش است که در آغاز به‌صورت تصادفی مقداردهی می‌شود. از آنجا که $\mathbf{P}$ با بردار امبدینگ $\mathbf{E}$ جمع شده و وارد لایه‌های بعدی می‌شود، در هنگام پس‌انتشار خطای نهایی از طریق قانون زنجیره‌ای، گرادیان به درایه‌های $\mathbf{P}$ نیز می‌رسد و آن‌ها را به‌روزرسانی می‌کند.
+
+\begin{notebox}{تفاوت ماتریس موقعیت قابل یادگیری با لایه خطی}
+ماتریس موقعیت قابل یادگیری را نباید با یک لایه خطی (\en{Linear Layer}) اشتباه گرفت: در آن نه ضرب ماتریسی انجام می‌شود، نه بایاس وجود دارد و نه تابع فعال‌ساز (\en{Activation Function}) اعمال می‌گردد؛ بلکه صرفاً یک جدول پارامتر است که مستقیماً با بردار امبدینگ جمع می‌شود.
+\end{notebox}
+
+\subsubsection{۲. رمزگذاری موقعیت مبتنی بر فرمول (\en{Sinusoidal Positional Encoding})}
+در این رویکرد، هر درایه ماتریس $\mathbf{P}$ بدون نیاز به یادگیری، با یک فرمول ریاضی قطعی و کران‌دار در بازه $[-1, 1]$ بر حسب شماره موقعیت ($\mathrm{pos}$) و شماره بُعد ($j$) محاسبه می‌شود. ایده کلی استفاده از توابع مثلثاتی با فرکانس‌های متفاوت در ابعاد مختلف است ($\mathrm{PE}(\mathrm{pos}, j) = \sin(f(\mathrm{pos}, j))$) به‌طوری که هیچ دو موقعیتی زاویه و بردار یکسان نداشته باشند. فرمول استاندارد سینوسی--کسینوسی برای ابعاد زوج ($2i$) و فرد ($2i+1$) بدین صورت است:
+
+\begin{formulabox}{فرمول استاندارد رمزگذاری موقعیت سینوسی--کسینوسی}
+برای موقعیت $\mathrm{pos} \in \{0, 1, \dots, L_{\max}-1\}$ و اندیس بُعد $i \in \{0, 1, \dots, \lfloor d/2 \rfloor - 1\}$:
+\begin{align}
+  \mathrm{PE}(\mathrm{pos},\, 2i) &= \sin\!\left(\frac{\mathrm{pos}}{10000^{2i / d}}\right), \\
+  \mathrm{PE}(\mathrm{pos},\, 2i+1) &= \cos\!\left(\frac{\mathrm{pos}}{10000^{2i / d}}\right).
+\end{align}
+\end{formulabox}
+
+همان‌طور که در شکل~\ref{fig:ch4_pe_waves} دیده می‌شود، ابعاد مختلف دارای طول‌موج‌های (فرکانس‌های) متفاوت هستند: ابعاد پایین‌تر با فرکانس بالا و سریع تغییر می‌کنند (مشابه عقربه ثانیه‌شمار یا بیت‌های کم‌ارزش شمارنده دودویی) و ابعاد بالاتر با فرکانس پایین و آهسته نوسان می‌کنند (مشابه عقربه ساعت‌شمار). ترکیب این امواج چندمقیاسی، امضای یکتایی برای هر موقعیت می‌سازد و هم‌زمان امکان استنتاج فاصله نسبی میان موقعیت‌ها را برای شبکه فراهم می‌کند.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.88\textwidth, height=0.30\textheight, keepaspectratio]{c45f90355371fe794d0c0e3a30aab3249e33c083.png}
+  \caption{مقادیر رمزگذاری موقعیت سینوسی برای چهار بُعد متوالی ($4, 5, 6, 7$) در طول $100$ موقعیت؛ هر بُعد با طول‌موج متفاوتی در بازه $[-1, 1]$ نوسان می‌کند.}
+  \label{fig:ch4_pe_waves}
+\end{figure}
+
+\begin{notebox}{مقایسه دو رویکرد و تعمیم به دنباله‌های بلندتر}
+فرض کنید دو مدل با حداکثر طول بافت $L_{\max} = 100$ در اختیار داریم: مدل اول از فرمول سینوسی و مدل دوم از ماتریس موقعیت قابل یادگیری استفاده می‌کند. اگر داده‌های آموزشی عمدتاً شامل دنباله‌های کوتاه (مثلاً تا طول $3$ تا $10$ توکن) باشند، \textbf{مدل اول (مبتنی بر فرمول)} عملکرد بسیار بهتری در تعمیم به دنباله‌های بلندتر خواهد داشت. دلیل آن روشن است: در مدل قابل یادگیری، تنها سطرهای مربوط به موقعیت‌های پرتکرار (کوتاه) گرادیان دریافت کرده و آموزش می‌بینند و سطرهای مربوط به موقعیت‌های دورتر (مثلاً موقعیت $50$) عملاً دست‌نخورده و آموزش‌ندیده باقی می‌مانند. بنابراین، قابل یادگیری بودن روی داده‌های متنوع انعطاف بیشتری می‌دهد، اما تعمیم به موقعیت‌های دیده‌نشده را دشوار می‌سازد. همچنین در عمل حداکثر طول پنجره (\term{طول بافت}{Context Length}) به عنوان یک ابَرپارامتر متناسب با وظیفه تعریف می‌شود و برای ورودی‌های طولانی‌تر از آن از \term{قطعه‌بندی}{Chunking} استفاده می‌گردد.
+\end{notebox}
+
+% ============================================================================
+\section{معماری دنباله-به-دنباله (\en{Seq2Seq}) و سازوکار توجه (\en{Attention})}
+\label{sec:ch4_seq2seq_attention}
+
+\subsection{معماری کدگذار--کدگشا، خودتوجهی، توجه متقاطع و نقاب علّی}
+\label{subsec:ch4_enc_dec}
+
+بسیاری از مسائل کلیدی در پردازش زبان و گفتار -- از جمله تبدیل نویسه به واج (\en{G2P}) برای واژگان \en{OOV}، ترجمه ماشینی و خلاصه‌سازی متن -- نگاشت یک دنباله ورودی با طول $n$ به یک دنباله خروجی با طول نامعلوم $m$ هستند ($n$ لزوماً برابر $m$ نیست؛ برای مثال واژه فارسی سه‌حرفی «م، ر، د» به دنباله چهارواجی \en{/m/, /æ/, /r/, /d/} نگاشت می‌شود). معماری استاندارد برای چنین مسائلی، ساختار \term{کدگذار--کدگشا}{Encoder-Decoder} در قالب \en{Seq2Seq} است (شکل~\ref{fig:ch4_enc_dec}):
+
+\begin{itemize}
+  \item \textbf{\term{کدگذار}{Encoder}:} دنباله ورودی (مثلاً نویسه‌های «م، ر، د») را دریافت می‌کند، به آن‌ها امبدینگ اولیه ($\mathbf{E}$) و رمزگذاری موقعیت ($\mathbf{PE}$) می‌افزاید و با عبور از لایه‌های \term{خودتوجهی}{Self-Attention}، بازنمایی بافت‌محور (\en{Contextual Encoding}) کل دنباله ورودی را تولید می‌کند. از خروجی کدگذار، ماتریس‌های \term{کلید}{Key} ($\mathbf{K}$) و \term{مقدار}{Value} ($\mathbf{V}$) ساخته می‌شوند.
+  \item \textbf{\term{کدگشا}{Decoder}:} دنباله خروجی (مثلاً واج‌ها) را به‌صورت گام‌به‌گام و \term{خودبازگشتی}{Autoregressive} تولید می‌کند؛ یعنی در هر گام با دیدن واج‌هایی که تاکنون تولید شده‌اند، واج بعدی را پیش‌بینی می‌کند. در داخل کدگشا، ابتدا امبدینگ و رمزگذاری موقعیت اعمال می‌شود و سپس \textbf{\term{خودتوجهی علّی (نقاب‌دار)}{Causal Masked Self-Attention}} اجرا می‌گردد.
+  \item \textbf{\term{نقاب علّی / مثلثی}{Causal Masking}:} در خودتوجهی کدگشا، هنگام پردازش گام $t$-ام، توکن فعلی تنها مجاز است به خود و توکن‌های قبلی ($1, \dots, t$) توجه کند و حق دیدن توکن‌های آینده ($t+1, \dots, m$) را ندارد. برای این کار، درایه‌های مثلث بالایی ماتریس امتیاز توجه پیش از اعمال \en{Softmax} با مقدار $-\infty$ نقاب‌گذاری (ماسک) می‌شوند تا وزن توجه آن‌ها پس از سافت‌مکس دقیقاً برابر صفر شود (بخش سمت راست شکل~\ref{fig:ch4_enc_dec}).
+  \item \textbf{\term{توجه متقاطع}{Cross-Attention}:} پل ارتباطی میان کدگذار و کدگشاست. در این مرحله، بردار \term{پرس‌وجو}{Query} ($\mathbf{Q}$) از کدگشا (بر اساس واج تولیدشده تا لحظه فعلی) آمده و با ماتریس‌های $\mathbf{K}$ و $\mathbf{V}$ برگرفته از کدگذار (نویسه‌های ورودی) تعامل می‌کند تا \term{بردار بافت}{Context Vector} ($\mathbf{C}$) را بسازد. در نهایت بردار $\mathbf{C}$ از یک لایه خطی و \en{Softmax} عبور کرده و توزیع احتمال واج بعدی را روی کل الفبای واجی مشخص می‌کند.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \begin{slptikz}
+  \resizebox{0.96\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=0.65cm and 0.9cm]
+    % === Left: Encoder-Decoder Cross-Attention ===
+    \node[slpbox, minimum width=3.0cm] (enc_in) {\rl{ورودی کدگذار (نویسه‌ها)} \\ \rl{م ، ر ، د}};
+    \node[slpbox, minimum width=3.0cm, above=0.55cm of enc_in] (enc_pe) {$\mathbf{E}_{\text{enc}} + \mathbf{PE}$};
+    \node[slpboxaccent, minimum width=3.0cm, above=0.55cm of enc_pe] (enc_sa) {\en{Self-Attention} \\ \scriptsize \rl{بازنمایی بافت‌محور کدگذار}};
+
+    \node[slpbox, minimum width=3.0cm, right=2.0cm of enc_in] (dec_in) {\rl{ورودی کدگشا (واج قبلی)} \\ \en{/m/}};
+    \node[slpbox, minimum width=3.0cm, above=0.55cm of dec_in] (dec_pe) {$\mathbf{E}_{\text{dec}} + \mathbf{PE}$};
+    \node[slpboxamber, minimum width=3.0cm, above=0.55cm of dec_pe] (dec_sa) {\en{Causal Self-Attention} \\ \scriptsize \rl{خودتوجهی با نقاب علّی}};
+
+    \node[slpboxgreen, minimum width=3.8cm, above=1.0cm of dec_sa, xshift=-1.2cm] (cross) {\textbf{\en{Cross-Attention}} \\ \scriptsize $\alpha = \mathrm{Softmax}(QK^T / \sqrt{d_k}),\; C = \alpha V$};
+    \node[slpbox, minimum width=3.8cm, above=0.65cm of cross] (out) {$\mathrm{Logits} = C W_{\text{out}} + b \to \mathrm{Softmax}$ \\ \scriptsize \rl{پیش‌بینی واج بعدی (\en{/æ/})}};
+
+    \draw[slparrow] (enc_in) -- (enc_pe);
+    \draw[slparrow] (enc_pe) -- (enc_sa);
+    \draw[slparrow] (dec_in) -- (dec_pe);
+    \draw[slparrow] (dec_pe) -- (dec_sa);
+    \draw[slparrow, draw=TealSecondary, very thick] (enc_sa.north) |- node[pos=0.28, left, font=\scriptsize\bfseries, color=TealSecondary] {$K, V$} ($(cross.west)+(0,-0.08)$);
+    \draw[slparrow, draw=AmberBorder, very thick] (dec_sa.north) -- node[right, font=\scriptsize\bfseries, color=AmberBorder] {$Q$} ($(cross.south)+(1.2,0)$);
+    \draw[slparrow] (cross) -- node[right, font=\scriptsize\bfseries] {$C$} (out);
+
+    % === Right: Causal Mask Matrix ===
+    \begin{scope}[shift={(9.3, 1.35)}]
+      \node[font=\small\bfseries, color=NavyPrimary, align=center] at (1.6, 4.35) {\rl{نقاب علّی در خودتوجهی کدگشا} \\ \scriptsize (\en{Causal Masking Matrix})};
+      \def\cell{0.8}
+      % Column labels
+      \foreach \j/\lbl in {0/{/m/}, 1/{/æ/}, 2/{/r/}, 3/{/d/}} {
+        \node[font=\scriptsize\bfseries, color=SlateDark] at (\j*\cell + 0.4, 4*\cell + 0.25) {\lbl};
+      }
+      % Row labels
+      \foreach \i/\lbl in {0/{/m/}, 1/{/æ/}, 2/{/r/}, 3/{/d/}} {
+        \node[font=\scriptsize\bfseries, color=SlateDark, anchor=east] at (-0.1, 3*\cell - \i*\cell + 0.4) {\lbl};
+      }
+      % Draw cells
+      \foreach \i in {0,1,2,3} {
+        \foreach \j in {0,1,2,3} {
+          \ifnum\j>\i
+            \fill[red!18] (\j*\cell, 3*\cell - \i*\cell) rectangle ++(\cell, \cell);
+            \draw[red!65!black, thin] (\j*\cell, 3*\cell - \i*\cell) rectangle ++(\cell, \cell);
+            \node[font=\scriptsize, color=red!70!black] at (\j*\cell + 0.4, 3*\cell - \i*\cell + 0.4) {$-\infty$};
+          \else
+            \fill[MintFill] (\j*\cell, 3*\cell - \i*\cell) rectangle ++(\cell, \cell);
+            \draw[SageBorder, thin] (\j*\cell, 3*\cell - \i*\cell) rectangle ++(\cell, \cell);
+            \node[font=\scriptsize, color=SageBorder] at (\j*\cell + 0.4, 3*\cell - \i*\cell + 0.4) {$\checkmark$};
+          \fi
+        }
+      }
+      \node[font=\scriptsize, color=SlateDark, align=center] at (1.6, -0.45) {\rl{مثلث بالا مسدود می‌شود تا کدگشا} \\ \rl{به واج‌های آینده دسترسی نداشته باشد.}};
+    \end{scope}
+  \end{tikzpicture}%
+  }
+  \end{slptikz}
+  \caption{معماری کدگذار--کدگشا با توجه متقاطع (چپ) و ماتریس نقاب علّی مثلثی در خودتوجهی کدگشا برای دنباله واجی \en{/m/, /æ/, /r/, /d/} (راست).}
+  \label{fig:ch4_enc_dec}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{فرمول‌بندی ریاضی توجه نقطه‌ای مقیاس‌شده}
+\label{subsec:ch4_attention_math}
+
+در سازوکار \term{توجه نقطه‌ای مقیاس‌شده}{Scaled Dot-Product Attention}، ابتدا بردارهای ورودی از طریق سه ماتریس وزن قابل یادگیری $\mathbf{W}_Q$، $\mathbf{W}_K$ و $\mathbf{W}_V$ به فضاهای پرس‌وجو ($\mathbf{Q}$)، کلید ($\mathbf{K}$) و مقدار ($\mathbf{V}$) تصویر می‌شوند. سپس میزان سازگاری هر پرس‌وجو با کلیدها از طریق ضرب داخلی ($\mathbf{Q}\mathbf{K}^T$) اندازه‌گیری شده، بر $\sqrt{d_k}$ (ریشه دوم بُعد کلیدها) تقسیم می‌گردد، با تابع \en{Softmax} به وزن‌های احتمالی تبدیل می‌شود و در نهایت ترکیب وزن‌دار بردارهای مقدار ($\mathbf{V}$) بردار بافت را می‌سازد.
+
+\begin{formulabox}{معادلات اصلی سازوکار توجه نقطه‌ای مقیاس‌شده}
+\begin{align}
+  \mathbf{Q} &= \mathbf{X}_q \mathbf{W}_Q, \qquad \mathbf{K} = \mathbf{X}_k \mathbf{W}_K, \qquad \mathbf{V} = \mathbf{X}_v \mathbf{W}_V, \\[4pt]
+  \boldsymbol{\alpha} &= \mathrm{Softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^T}{\sqrt{d_k}}\right), \\[4pt]
+  \mathbf{C} &= \mathrm{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \boldsymbol{\alpha} \mathbf{V} = \sum_{i=1}^{n} \alpha_i \mathbf{V}_{i,:}.
+\end{align}
+در \textbf{خودتوجهی (\en{Self-Attention})} داریم $\mathbf{X}_q = \mathbf{X}_k = \mathbf{X}_v = \mathbf{X}$؛ اما در \textbf{توجه متقاطع (\en{Cross-Attention})}، $\mathbf{X}_q$ از کدگشا و $\mathbf{X}_k = \mathbf{X}_v$ از کدگذار تأمین می‌شوند.
+\end{formulabox}
+
+دو نکته ریاضی مهم در این فرمول شایان توجه است:
+\begin{enumerate}
+  \item \textbf{چرا تقسیم بر $\sqrt{d_k}$ انجام می‌شود؟} وقتی بُعد بردارهای کلید و پرس‌وجو ($d_k$) بزرگ باشد، واریانس حاصل ضرب داخلی $\mathbf{q}\cdot\mathbf{k}$ به‌تناسب $d_k$ رشد می‌کند و مقادیر بسیار بزرگ مثبت یا منفی ایجاد می‌شوند؛ این امر باعث می‌شود تابع \en{Softmax} به ناحیه اشباع برود و گرادیان‌ها تقریباً صفر شوند. تقسیم بر $\sqrt{d_k}$ واریانس امتیازها را در مقیاس کنترل‌شده نگه می‌دارد.
+  \item \textbf{چرا نرمال‌سازی با \en{Softmax} انجام می‌شود نه تقسیم ساده بر مجموع امتیازها؟} حاصل ضرب داخلی $\mathbf{Q}\mathbf{K}^T$ می‌تواند شامل \textbf{اعداد منفی} باشد و حتی ممکن است مجموع امتیازها برابر صفر شود؛ در چنین حالتی تقسیم بر مجموع بی‌معنا یا تولیدکننده وزن‌های منفی است. تابع \en{Softmax} با اعمال تابع نمایی $e^{(\cdot)}$ تضمین می‌کند تمام وزن‌های توجه اکیداً مثبت بوده و مجموع آن‌ها دقیقاً برابر $1$ باشد.
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\subsection{مثال عددی کامل گام‌به‌گام: تبدیل نویسه به واج «مرد»}
+\label{subsec:ch4_worked_example}
+
+برای تثبیت کامل ابعاد ماتریس‌ها و جریان محاسبات در معماری کدگذار--کدگشا با توجه متقاطع، مسئله تبدیل واژه فارسی «مرد» (شامل $3$ نویسه «م»، «ر»، «د») به دنباله واجی \en{/m/, /æ/, /r/, /d/} را به‌صورت عددی و گام‌به‌گام حل می‌کنیم.
+
+\begin{examplebox}{حل عددی گام‌به‌گام توجه متقاطع در \en{G2P} برای واژه «مرد»}
+\textbf{تنظیمات مسئله:}
+\begin{itemize}
+  \item دنباله ورودی کدگذار: $n = 3$ نویسه («م»، «ر»، «د») با بُعد مدل $d = d_k = 2$.
+  \item گام فعلی کدگشا: واج نخست \en{/m/} تولید شده و هدف، پیش‌بینی واج بعدی (\en{/æ/}) از میان الفبای واجی به اندازه $|V_{\text{ph}}| = 50$ است.
+\end{itemize}
+
+\textbf{گام ۱ (بخش کدگذار -- تولید کلیدها $\mathbf{K}$ و مقادیر $\mathbf{V}$):}\\
+فرض کنید ماتریس بازنمایی نویسه‌های «م»، «ر»، «د» پس از لایه امبدینگ، جمع با رمزگذاری موقعیت ($\mathbf{E}_{\text{enc}} + \mathbf{PE}$) و خودتوجهی کدگذار، همراه با ماتریس‌های وزن $\mathbf{W}_K, \mathbf{W}_V \in \mathbb{R}^{2 \times 2}$ به‌صورت زیر باشد:
+\[
+  \mathbf{X}_{\text{enc}} =
+  \begin{array}{r}
+    \text{\rl{م}} \\ \text{\rl{ر}} \\ \text{\rl{د}}
+  \end{array}
+  \begin{bmatrix} 1 & 2 \\ 3 & 4 \\ 5 & 6 \end{bmatrix}_{3 \times 2}, \qquad
+  \mathbf{W}_K = \begin{bmatrix} -0.5 & 0.5 \\ 0.5 & -0.2 \end{bmatrix}_{2 \times 2}, \qquad
+  \mathbf{W}_V = \begin{bmatrix} 1.0 & 0.0 \\ 0.5 & 1.0 \end{bmatrix}_{2 \times 2}.
+\]
+با ضرب ماتریسی، ماتریس‌های کلید و مقدار با ابعاد $3 \times 2$ به دست می‌آیند:
+\begin{align*}
+  \mathbf{K} &= \mathbf{X}_{\text{enc}} \mathbf{W}_K
+  = \begin{bmatrix} 1 & 2 \\ 3 & 4 \\ 5 & 6 \end{bmatrix}
+    \begin{bmatrix} -0.5 & 0.5 \\ 0.5 & -0.2 \end{bmatrix}
+  = \begin{bmatrix} 0.5 & 0.1 \\ 0.5 & 0.7 \\ 0.5 & 1.3 \end{bmatrix}_{3 \times 2}, \\[4pt]
+  \mathbf{V} &= \mathbf{X}_{\text{enc}} \mathbf{W}_V
+  = \begin{bmatrix} 1 & 2 \\ 3 & 4 \\ 5 & 6 \end{bmatrix}
+    \begin{bmatrix} 1.0 & 0.0 \\ 0.5 & 1.0 \end{bmatrix}
+  = \begin{bmatrix} 2.0 & 2.0 \\ 5.0 & 4.0 \\ 8.0 & 6.0 \end{bmatrix}_{3 \times 2}.
+\end{align*}
+
+\medskip
+\noindent\textbf{گام ۲ (بخش کدگشا -- تولید پرس‌وجوی $\mathbf{Q}$):}\\
+فرض کنید بردار بازنمایی واج قبلی \en{/m/} در کدگشا (پس از امبدینگ، $+\mathbf{PE}$ و خودتوجهی علّی) برابر $\mathbf{x}_{\text{dec}} = [2,\, 1]_{1 \times 2}$ و ماتریس وزن پرس‌وجو برابر $\mathbf{W}_Q = \begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}_{2 \times 2}$ باشد:
+\[
+  \mathbf{Q} = \mathbf{x}_{\text{dec}} \mathbf{W}_Q
+  = \begin{bmatrix} 2 & 1 \end{bmatrix}_{1 \times 2}
+    \begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}_{2 \times 2}
+  = \begin{bmatrix} 2 & -1 \end{bmatrix}_{1 \times 2}.
+\]
+
+\medskip
+\noindent\textbf{گام ۳ (محاسبه امتیازهای توجه متقاطع $\mathbf{Q}\mathbf{K}^T$، مقیاس‌دهی و \en{Softmax}):}\\
+ابتدا ترانهاده ماتریس کلید ($\mathbf{K}^T \in \mathbb{R}^{2 \times 3}$) را در $\mathbf{Q}$ ضرب می‌کنیم:
+\[
+  \mathbf{S} = \mathbf{Q}\mathbf{K}^T
+  = \begin{bmatrix} 2 & -1 \end{bmatrix}_{1 \times 2}
+    \begin{bmatrix} 0.5 & 0.5 & 0.5 \\ 0.1 & 0.7 & 1.3 \end{bmatrix}_{2 \times 3}
+  = \begin{bmatrix} \underset{\text{\rl{م}}}{0.9} & \underset{\text{\rl{ر}}}{0.3} & \underset{\text{\rl{د}}}{-0.3} \end{bmatrix}_{1 \times 3}.
+\]
+توجه کنید که درایه سوم منفی شده است ($-0.3$)؛ این دقیقاً نشان می‌دهد که نرمال‌سازی ساده با تقسیم بر مجموع معتبر نیست. اکنون امتیازها را بر $\sqrt{d_k} = \sqrt{2} \approx 1.4142$ تقسیم می‌کنیم:
+\[
+  \frac{\mathbf{Q}\mathbf{K}^T}{\sqrt{2}} \approx \begin{bmatrix} 0.6364 & 0.2121 & -0.2121 \end{bmatrix}_{1 \times 3}.
+\]
+با اعمال تابع \en{Softmax} (که $e^{0.6364} \approx 1.8897$، $e^{0.2121} \approx 1.2363$، $e^{-0.2121} \approx 0.8089$ و مجموع آن‌ها $\approx 3.9348$ است)، بردار وزن‌های توجه $\boldsymbol{\alpha}$ به دست می‌آید:
+\[
+  \boldsymbol{\alpha} = \mathrm{Softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^T}{\sqrt{2}}\right)
+  \approx \begin{bmatrix} \underset{\text{\rl{م}}}{0.480} & \underset{\text{\rl{ر}}}{0.314} & \underset{\text{\rl{د}}}{0.206} \end{bmatrix}_{1 \times 3},
+  \qquad (0.480 + 0.314 + 0.206 = 1.000).
+\]
+همان‌طور که از نظر شهودی انتظار می‌رود، پس از تولید واج \en{/m/}، بیشترین تمرکز توجه روی نویسه «م» ($48\%$) و سپس «ر» ($31.4\%$) قرار دارد تا مصوت میان آن‌ها (\en{/æ/}) پیش‌بینی شود.
+
+\medskip
+\noindent\textbf{گام ۴ (ساخت بردار بافت $\mathbf{C}$):}\\
+وزن‌های توجه را در سطرهای متناظر ماتریس مقادیر $\mathbf{V}$ ضرب کرده و جمع می‌بندیم:
+\begin{align*}
+  \mathbf{C} = \boldsymbol{\alpha}\mathbf{V}
+  &= 0.480\begin{bmatrix} 2.0 & 2.0 \end{bmatrix}
+   + 0.314\begin{bmatrix} 5.0 & 4.0 \end{bmatrix}
+   + 0.206\begin{bmatrix} 8.0 & 6.0 \end{bmatrix} \\
+  &= \begin{bmatrix} 0.960 & 0.960 \end{bmatrix}
+   + \begin{bmatrix} 1.570 & 1.256 \end{bmatrix}
+   + \begin{bmatrix} 1.648 & 1.236 \end{bmatrix}
+  = \begin{bmatrix} 4.178 & 3.452 \end{bmatrix}_{1 \times 2}.
+\end{align*}
+(با محاسبه بدون گردکردن میانی وزن‌ها، مقدار دقیق برابر $[4.176,\, 3.451]$ است.)
+
+\medskip
+\noindent\textbf{گام ۵ (تولید لاجیت‌ها و پیش‌بینی واج بعدی با \en{Softmax}):}\\
+در آخرین مرحله، بردار بافت $\mathbf{C} \in \mathbb{R}^{1 \times 2}$ با استفاده از لایه خطی خروجی شامل ماتریس وزن $\mathbf{W}_{\text{out}} \in \mathbb{R}^{2 \times 50}$ و بردار بایاس $\mathbf{b} \in \mathbb{R}^{1 \times 50}$ به فضای الفبای واجی نگاشت می‌شود:
+\[
+  \mathrm{Logits} = \mathbf{C}\mathbf{W}_{\text{out}} + \mathbf{b} \in \mathbb{R}^{1 \times 50}.
+\]
+برای نمونه، اگر ستون‌های متناظر با چهار واج \en{/m/, /æ/, /r/, /d/} در لایه خروجی مقادیر لاجیت $[-0.49,\, 3.67,\, 1.11,\, -1.70]$ (و سایر واج‌ها مقادیر بسیار کوچک‌تر) تولید کنند، با اعمال \en{Softmax} روی لاجیت‌ها، بیشترین احتمال (حدود $0.91$) به واج \en{/æ/} تعلق می‌گیرد و کدگشا با انتخاب حریصانه (\en{Greedy}) واج \en{/æ/} را به عنوان خروجی گام دوم تولید می‌کند. سپس در گام بعدی، دنباله \en{/m/, /æ/} وارد کدگشا شده و این چرخه تا تولید نشانگر پایان دنباله (\en{EOS}) ادامه می‌یابد.
+\end{examplebox}
+
+\begin{notebox}{توضیح درباره ساده‌سازی شهودی روی تخته}
+در تدریس پای تخته، برای نمایش سریع جریان ابعاد ماتریس‌ها گاهی از اعداد ترتیبی نمادین (مانند $1$ تا $27$) بدون انجام ضرب واقعی و همچنین از نرمال‌سازی ساده (تقسیم هر امتیاز بر مجموع امتیازها) استفاده می‌شود. در مثال بالا، نسخه دقیق و کامل ریاضی با ماتریس‌های وزن مشخص و نرمال‌سازی استاندارد \textbf{توجه نقطه‌ای مقیاس‌شده و \en{Softmax}} ارائه شد تا خواننده هم ابعاد ماتریس‌ها و هم محاسبات واقعی را گام‌به‌گام در اختیار داشته باشد.
+\end{notebox}
+
+% ============================================================================
+\section{جمع‌بندی فصل}
+\label{sec:ch4_summary}
+
+در این فصل، چهار ستون اصلی یادگیری عمیق مورد نیاز در پردازش زبان گفتاری بررسی شد:
+\begin{itemize}
+  \item \textbf{مبانی شبکه‌های عصبی:} هر لایه یک تبدیل خطی ($\mathbf{W}\mathbf{x}+\mathbf{b}$) همراه با تابع فعال‌ساز غیرخطی عنصر به عنصر (\en{Sigmoid}، \en{tanh} یا \en{ReLU}) انجام می‌دهد؛ بدون فعال‌ساز غیرخطی، انباشتن لایه‌های خطی به یک تبدیل خطی واحد فروکاسته می‌شود. نوع لایه خروجی و تابع خطا بر اساس مسئله (رگرسیون/\en{MSE}، دودویی/\en{Sigmoid}+\en{BCE}، چندکلاسه/\en{Softmax}+\en{CCE}) تعیین می‌شود و در فاز استنتاج می‌توان با \en{Greedy}، نمونه‌برداری \en{Top-k/Top-p} یا مقیاس‌دهی دما ($T$) خروجی را استخراج کرد. وزن‌ها با پس‌انتشار خطا (قانون زنجیره‌ای) و کاهش گرادیان به‌روزرسانی می‌شوند و تعادل میان کم‌برازش (بایاس بالا) و بیش‌برازش (واریانس بالا) از طریق داده اعتبارسنجی، توقف زودهنگام، \en{Dropout} و تنظیم‌سازی \en{L1/L2} برقرار می‌گردد.
+  \item \textbf{بازنمایی و نهفته‌نگاشت:} بردارهای متراکم \en{Embedding} جایگزین بردارهای تُنُک و متعامد \en{One-Hot} می‌شوند. در امبدینگ‌های ایستا (\en{Word2Vec}: \en{CBOW} و \en{Skip-Gram} که دومی برای واژگان نادر برتر است)، هر واژه در زمان استنتاج تنها یک بردار ثابت دارد و از پس هم‌نویسه‌ها (مانند «شیر» یا «کِرم/کِرِم/کَرَم») و ارجاع‌یابی برنمی‌آید. در امبدینگ‌های پویا و بافت‌محور (مانند \en{BERT} آموزش‌دیده به‌صورت خودنظارتی با \en{MLM} و \en{NSP})، کل شبکه در استنتاج اجرا شده و بردار هر واژه متناسب با جمله فعلی ساخته می‌شود. کیفیت و محتوای بازنمایی‌ها را می‌توان از طریق قیاس برداری (از جمله حساب برداری واجی مانند $\vec{v}_{[d]}-\vec{v}_{[t]}+\vec{v}_{[p]}\approx\vec{v}_{[b]}$)، بصری‌سازی \en{t-SNE} و کاوشگری (\en{Probing}) ارزیابی کرد. همچنین در پیشانی \en{TTS}، ترکیب سلسله‌مراتبی فرهنگ لغت، طبقه‌بند سراسری شرطی برای هم‌نویسه‌ها و مدل \en{Seq2Seq} در سطح نویسه برای واژگان \en{OOV} راهکاری مهندسی و بهینه ارائه می‌دهد.
+  \item \textbf{رمزگذاری موقعیت (\en{Positional Encoding}):} از آنجا که خودتوجهی موازی نسبت به ترتیب توکن‌ها ناورد است، پیش از ورود به لایه توجه، بردار موقعیت به‌صورت عنصر به عنصر با امبدینگ ورودی جمع می‌شود ($\mathbf{E}+\mathbf{P}$) تا بُعد مدل افزایش نیابد. مقداردهی $\mathbf{P}$ می‌تواند قابل یادگیری (جدول پارامتر بدون فعال‌ساز و ضرب ماتریسی) یا مبتنی بر فرمول سینوسی--کسینوسی چندمقیاسی باشد که نوع فرمولی در تعمیم به دنباله‌های طولانی‌تر و دیده‌نشده برتری دارد.
+  \item \textbf{دنباله-به-دنباله و سازوکار توجه:} در معماری کدگذار--کدگشا، کدگذار با خودتوجهی ماتریس‌های کلید ($\mathbf{K}$) و مقدار ($\mathbf{V}$) را تولید می‌کند، کدگشا با خودتوجهی دارای نقاب علّی (مسدودسازی مثلث بالا) پرس‌وجوی ($\mathbf{Q}$) را می‌سازد و لایه توجه متقاطع با محاسبه $\mathrm{Softmax}(\mathbf{Q}\mathbf{K}^T/\sqrt{d_k})\mathbf{V}$ بردار بافت $\mathbf{C}$ را برای پیش‌بینی گام‌به‌گام دنباله خروجی (مانند تبدیل نویسه‌های «مرد» به واج‌های \en{/m/, /æ/, /r/, /d/}) استخراج می‌کند.
+\end{itemize}
