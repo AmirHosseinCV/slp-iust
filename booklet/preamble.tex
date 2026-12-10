@@ -4,13 +4,13 @@
 % ============================================================================
 \usepackage[
   a4paper,
-  top=2.3cm,
-  bottom=2.2cm,
-  left=2.1cm,
-  right=2.1cm,
-  headheight=18pt,
-  headsep=16pt,
-  footskip=24pt
+  top=2.0cm,
+  bottom=2.0cm,
+  left=1.9cm,
+  right=1.9cm,
+  headheight=17pt,
+  headsep=14pt,
+  footskip=20pt
 ]{geometry}
 
 % Math & symbols (must load before xepersian)
@@ -72,15 +72,18 @@
 \usepackage[mathdigits=default]{xepersian}
 
 % Academic Fonts — Unified XB Zar (native Regular & Bold) + Times New Roman
-\settextfont[Scale=1.02, ItalicFont={XB Zar}, ItalicFeatures={FakeSlant=0.16}]{XB Zar}
-\settextdigitfont[Scale=1.02]{XB Zar}
-\setlatintextfont[Scale=0.97]{Times New Roman}
-\defpersianfont\headfont[Scale=1.02, ItalicFont={XB Zar}, ItalicFeatures={FakeSlant=0.16}]{XB Zar}
+\settextfont[Scale=0.98, ItalicFont={XB Zar}, ItalicFeatures={FakeSlant=0.16}]{XB Zar}
+\settextdigitfont[Scale=0.98]{XB Zar}
+\setlatintextfont[Scale=0.94]{Times New Roman}
+\defpersianfont\headfont[Scale=0.98, ItalicFont={XB Zar}, ItalicFeatures={FakeSlant=0.16}]{XB Zar}
 
-% Paragraph & line spacing (crisp academic textbook density)
-\linespread{1.24}
+% Paragraph & line spacing (compact, crisp academic textbook density)
+\linespread{1.16}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{5.5pt}
+\setlength{\parskip}{3.5pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
 
 % Graphics search paths (self-contained inside booklet/figures)
 \graphicspath{{./figures/}{./figures/board/}}
@@ -130,17 +133,17 @@
   {\normalfont\headfont\fontsize{13.5}{18}\selectfont\bfseries\color{NavyPrimary}\raggedleft}
   {\thesection}{0.65em}{}
   [\vspace{2pt}{\color{LightGray}\titlerule[0.6pt]}]
-\titlespacing*{\section}{0pt}{14pt}{7pt}
+\titlespacing*{\section}{0pt}{11pt}{5pt}
 
 \titleformat{\subsection}
-  {\normalfont\headfont\fontsize{11.8}{16}\selectfont\bfseries\color{TealSecondary}\raggedleft}
+  {\normalfont\headfont\fontsize{11.5}{15}\selectfont\bfseries\color{TealSecondary}\raggedleft}
   {\thesubsection}{0.55em}{}
-\titlespacing*{\subsection}{0pt}{11pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
 
 \titleformat{\subsubsection}
-  {\normalfont\headfont\fontsize{10.8}{15}\selectfont\bfseries\color{SlateDark}\raggedleft}
+  {\normalfont\headfont\fontsize{10.6}{14}\selectfont\bfseries\color{SlateDark}\raggedleft}
   {\thesubsubsection}{0.5em}{}
-\titlespacing*{\subsubsection}{0pt}{8pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{6pt}{2pt}
 
 % Headers & Footers (pure LaTeX page style — avoids bidi/fancyhdr v5 box-height bug)
 \makeatletter
@@ -186,10 +189,10 @@
   title={#1},
   attach boxed title to top right={xshift=-10pt, yshift*=-\tcboxedtitleheight/2},
   boxed title style={arc=2.5pt, top=2.5pt, bottom=2.5pt, left=7pt, right=7pt},
-  top=11pt, bottom=8pt, left=10pt, right=10pt,
-  arc=3.5pt,
-  boxrule=0.7pt,
-  before skip=9pt, after skip=9pt
+  top=9pt, bottom=6pt, left=8pt, right=8pt,
+  arc=3pt,
+  boxrule=0.65pt,
+  before skip=6pt, after skip=6pt
 }
 
 \newtcolorbox{examplebox}[1]{
@@ -203,10 +206,10 @@
   title={#1},
   attach boxed title to top right={xshift=-10pt, yshift*=-\tcboxedtitleheight/2},
   boxed title style={arc=2.5pt, top=2.5pt, bottom=2.5pt, left=7pt, right=7pt},
-  top=11pt, bottom=8pt, left=10pt, right=10pt,
-  arc=3.5pt,
-  boxrule=0.7pt,
-  before skip=9pt, after skip=9pt
+  top=9pt, bottom=6pt, left=8pt, right=8pt,
+  arc=3pt,
+  boxrule=0.65pt,
+  before skip=6pt, after skip=6pt
 }
 
 \newtcolorbox{notebox}[1]{
@@ -220,10 +223,10 @@
   title={#1},
   attach boxed title to top right={xshift=-10pt, yshift*=-\tcboxedtitleheight/2},
   boxed title style={arc=2.5pt, top=2.5pt, bottom=2.5pt, left=7pt, right=7pt},
-  top=11pt, bottom=8pt, left=10pt, right=10pt,
-  arc=3.5pt,
-  boxrule=0.7pt,
-  before skip=9pt, after skip=9pt
+  top=9pt, bottom=6pt, left=8pt, right=8pt,
+  arc=3pt,
+  boxrule=0.65pt,
+  before skip=6pt, after skip=6pt
 }
 
 \newtcolorbox{formulabox}[1]{
@@ -237,10 +240,10 @@
   title={#1},
   attach boxed title to top right={xshift=-10pt, yshift*=-\tcboxedtitleheight/2},
   boxed title style={arc=2.5pt, top=2.5pt, bottom=2.5pt, left=7pt, right=7pt},
-  top=11pt, bottom=8pt, left=10pt, right=10pt,
-  arc=3.5pt,
-  boxrule=0.7pt,
-  before skip=9pt, after skip=9pt
+  top=9pt, bottom=6pt, left=8pt, right=8pt,
+  arc=3pt,
+  boxrule=0.65pt,
+  before skip=6pt, after skip=6pt
 }
 
 % Convenience macros
@@ -285,5 +288,5 @@
 }
 
 % Lists spacing
-\setlist[itemize]{topsep=4pt, itemsep=2.5pt, parsep=1.5pt}
-\setlist[enumerate]{topsep=4pt, itemsep=2.5pt, parsep=1.5pt}
+\setlist[itemize]{topsep=2.5pt, itemsep=1.5pt, parsep=0.5pt}
+\setlist[enumerate]{topsep=2.5pt, itemsep=1.5pt, parsep=0.5pt}

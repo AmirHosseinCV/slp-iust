@@ -22,9 +22,9 @@ A comprehensive Persian self-study booklet for the **Spoken Language Processing 
 
 ## About the booklet
 
-- **168-page publication-grade Persian PDF** typeset with XeLaTeX (`xepersian`, `XB Zar`, and `Times New Roman`) with English technical terms and mathematical notation preserved accurately.
-- **Faithful to lectures & class board:** Covers all topics taught across 21 sessions and the class board, with classroom chatter removed and spoken/calculation/transcription errors carefully corrected.
-- **Rich visual explanations:** Combines 65 curated high-resolution figures extracted from the class board, 4 custom acoustic/signal plots, and 37 vector TikZ diagrams replacing hand-drawn board sketches, alongside worked numerical examples (Cross-Attention, Three-Factor Learning Rule, Viterbi/CRF, Transposed 1D Convolution, Length Regulator, RVQ).
+- **97-page compact, publication-grade Persian PDF** typeset with XeLaTeX (`xepersian`, `XB Zar`, and `Times New Roman`) with English technical terms and mathematical notation preserved accurately.
+- **Strictly faithful to lectures & class board:** Covers all topics taught across 21 sessions and the class board without adding untaught material, with classroom chatter removed and spoken/calculation/transcription errors carefully corrected.
+- **Rich visual explanations:** Combines 65 curated high-resolution figures extracted from the class board, 3 custom acoustic/signal plots, and 35 vector TikZ diagrams replacing hand-drawn board sketches, alongside worked numerical examples (Cross-Attention, Three-Factor Learning Rule, Viterbi/CRF, Transposed 1D Convolution, Length Regulator).
 
 ## Booklet chapters
 
@@ -59,7 +59,7 @@ To compile-check a single chapter standalone:
 
 ```text
 .
-├── SLP_Booklet.pdf             Compiled 168-page course booklet (ready to study)
+├── SLP_Booklet.pdf             Compiled 97-page course booklet (ready to study)
 ├── README.md                   English guide
 ├── README.fa.md                راهنمای فارسی
 ├── docs/                       README banner and download button artwork
